@@ -7,8 +7,12 @@ import * as T from './textures.js';
 
 const SUITE_FLOOR = 6;
 const HOTEL_FLOOR_HEIGHT = 3.15;
-export const GROUND = -SUITE_FLOOR * HOTEL_FLOOR_HEIGHT;
-const HOTEL_ROOF = GROUND + 59;
+// The hotel has floors 0-13 (the lobby is floor 0, the roof deck 13). The
+// lobby sits 1.4 m above the street, up a flight of wide front steps.
+const LOBBY_Y = -SUITE_FLOOR * HOTEL_FLOOR_HEIGHT;
+export const GROUND = LOBBY_Y - 1.6;
+export const STREET_Y = GROUND + 0.2; // the sidewalk (the avenue's surface)
+const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
 const HOTEL_FRONT = -5.15; // facade plane (z)
 const AVE_NEAR = -5; // avenue cross-section starts at the facade...
 const AVE_W = 47; // ...and runs 47 m north
@@ -262,16 +266,31 @@ export function buildWorld(scene) {
     m.position.set(cx, cy, cz);
     group.add(m);
   }
-  // A hole in the building for our suite (x -10.75 .. 5.15, z to 9.15), and
-  // behind it the open-air atrium (x -10 .. 9.4, z 9.15 .. 18.95), which
-  // js/atrium.js fills with galleries, a lobby and the sky.
+  // Holes in the building, which js/atrium.js fills in:
+  //  - our suite (x -10.75 .. 5.15, z to 9.15) on floor 6;
+  //  - the lobby on floor 0, right under the living and dining room
+  //    (x -3.1 .. 1.0, z -5.15 .. 3.4), with elevator 1's cab beside it;
+  //  - the open-air well (x -10 .. 9.4, z 9.15 .. 18.95) from floor 1 up;
+  //  - elevator 1's shaft behind the well (x 9.4 .. 11.2, z 11.6 .. 13.2).
+  const F = HOTEL_FLOOR_HEIGHT;
+  const L1 = LOBBY_Y + F;
   facadeBox(-26, GROUND, HOTEL_FRONT, -10.75, HOTEL_ROOF, 9.15);
   facadeBox(5.15, GROUND, HOTEL_FRONT, 26, HOTEL_ROOF, 9.15);
-  facadeBox(-10.75, GROUND, HOTEL_FRONT, 5.15, -0.26, 9.15);
+  facadeBox(-10.75, GROUND, HOTEL_FRONT, 5.15, LOBBY_Y, 9.15); // plinth
+  facadeBox(-10.75, LOBBY_Y, HOTEL_FRONT, -3.1, L1, 9.15); // floor 0, round the lobby
+  facadeBox(2.6, LOBBY_Y, HOTEL_FRONT, 5.15, L1, 9.15);
+  facadeBox(-3.1, LOBBY_Y, 3.4, 2.6, L1, 9.15);
+  facadeBox(1.0, LOBBY_Y, HOTEL_FRONT, 2.6, L1, -0.8);
+  facadeBox(1.0, LOBBY_Y, 0.8, 2.6, L1, 3.4);
+  facadeBox(-10.75, L1, HOTEL_FRONT, 5.15, -0.26, 9.15);
   facadeBox(-10.75, 2.95, HOTEL_FRONT, 5.15, HOTEL_ROOF, 9.15);
   facadeBox(-26, GROUND, 18.95, 26, HOTEL_ROOF, 30);
   facadeBox(-26, GROUND, 9.15, -10, HOTEL_ROOF, 18.95);
-  facadeBox(9.4, GROUND, 9.15, 26, HOTEL_ROOF, 18.95);
+  facadeBox(-10, GROUND, 9.15, 9.4, L1 - 0.3, 18.95); // under the courtyard
+  facadeBox(9.4, GROUND, 9.15, 26, L1 - 0.3, 18.95);
+  facadeBox(9.4, L1 - 0.3, 9.15, 26, HOTEL_ROOF, 11.6);
+  facadeBox(9.4, L1 - 0.3, 13.2, 26, HOTEL_ROOF, 18.95);
+  facadeBox(11.2, L1 - 0.3, 11.6, 26, HOTEL_ROOF, 13.2);
   // Neighbouring balconies above, below and beside ours.
   const balc = [];
   const lastBalcony = Math.floor((HOTEL_ROOF - 2.95) / HOTEL_FLOOR_HEIGHT);

@@ -35,7 +35,9 @@ const HOTEL_TASKS = [
   ['closet', 'Find the bathroom inside the closet'],
   ['sink', 'Wash your hands'],
   ['lock', 'Lock the front door'],
-  ['lobby', 'Ride down to the lobby and rest on a couch'],
+  ['lobby', 'Ride the elevator down and rest on a couch'],
+  ['deck', 'Go up to the top deck'],
+  ['street', 'Walk down the front steps to the street'],
   ['night', 'See the city at night'],
 ];
 const ARENA_TASKS = [
@@ -207,7 +209,7 @@ async function fadeThrough(title, sub, mid) {
   fadeEl.classList.remove('show');
   state.traveling = false;
 }
-const atrium = buildAtrium({ toast, complete, sound, sit: (seat) => player.sit(seat), player: () => player, fade: (t, s, mid) => fadeThrough(t, s, mid) });
+const atrium = buildAtrium({ toast, complete, sound, sit: (seat) => player.sit(seat), player: () => player, fade: (t, s, mid) => fadeThrough(t, s, mid), suite: room.colliders.slice() });
 room.group.add(atrium.group);
 room.colliders.push(...atrium.colliders);
 
@@ -1559,7 +1561,7 @@ function frame(dt, draw = true) {
     world.update(dt, t);
     world.setNight(night);
     if (night > 0.97) complete('night');
-    if (camera.position.z < -5.4) complete('balcony');
+    if (camera.position.z < -5.4 && atrium.state.level === 6) complete('balcony');
     const st = room.state;
     sound.set({
       open: st.balconyDoor.k,

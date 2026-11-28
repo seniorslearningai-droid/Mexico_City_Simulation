@@ -1357,7 +1357,8 @@ export function buildRoom(ctx) {
   };
 
   // ---------- per-frame ----------
-  const inRoom = (r, p) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
+  // (Only on the suite's own floor: the hotel has others above and below.)
+  const inRoom = (r, p) => Math.abs(p.y) < 1 && p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
   let closetSeen = false;
   let bath2Seen = false;
   function update(dt) {
