@@ -263,7 +263,7 @@ export function buildBandera(ctx) {
   group.visible = false;
   const colliders = [];
   const shadowLights = [];
-  const api = { group, colliders, shadowLights, state: {} };
+  const api = { group, colliders, shadowLights, state: { windy: false } };
   const rand = T.rng(2402);
   const add = (p, o, x = 0, y = 0, z = 0) => {
     o.position.set(x, y, z);
@@ -346,6 +346,7 @@ export function buildBandera(ctx) {
       const x = -90 + rand() * 180;
       const z = -90 + rand() * 180;
       if (Math.max(Math.abs(x), Math.abs(z)) < LIMIT + 5) continue;
+      if (x < -48 && x > -82 && Math.abs(z) < 32) continue;
       if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 4)) continue;
       spots.push({ x, z, h: 5 + rand() * 6, s: 2.2 + rand() * 1.8 });
     }
@@ -362,6 +363,73 @@ export function buildBandera(ctx) {
     group.add(trunks, crowns);
     for (const o of [trunks, crowns]) o.raycast = () => {};
   }
+  // A Chapultepec-inspired silhouette above the trees behind the toy stalls.
+  const backdrop = node(group, -65, 10.5, 0, Math.PI / 2);
+  backdrop.name = 'Chapultepec castle backdrop';
+  const facade = std({ color: 0xe3c29c, map: T.plaster(), roughness: 0.89 });
+  const paleStone = std({ color: 0xe9dfcc, roughness: 0.76 });
+  const ochre = std({ color: 0xc48d65, roughness: 0.86 });
+  const terracotta = std({ color: 0x995a48, roughness: 0.94 });
+  const windowGlass = std({ color: 0x32474a, roughness: 0.48 });
+  const cliff = std({ color: 0x7a7960, roughness: 1, flatShading: true });
+  const hill = add(group, new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cliff), -66, -1, 0);
+  hill.scale.set(22, 14, 36);
+  function archPanel(x, y, z, width, rise, material) {
+    const half = width / 2;
+    const profile = new THREE.Shape();
+    profile.moveTo(-half, 0);
+    profile.lineTo(half, 0);
+    profile.lineTo(half, rise);
+    profile.absarc(0, rise, half, 0, Math.PI);
+    profile.closePath();
+    add(backdrop, new THREE.Mesh(new THREE.ShapeGeometry(profile, 12), material), x, y, z);
+  }
+  box(backdrop, M.stone, 53, 6.5, 18, 0, -2.5, 0);
+  box(backdrop, facade, 50.5, 10.7, 16, 0, 5.8, 0);
+  box(backdrop, ochre, 51.5, 0.42, 16.4, 0, 5.75, 0);
+  box(backdrop, paleStone, 51.6, 0.48, 16.7, 0, 11.2, 0);
+  box(backdrop, terracotta, 50.9, 0.40, 16.1, 0, 11.62, 0);
+  for (const x of [-22.8, 22.8]) {
+    box(backdrop, facade, 5.3, 12.15, 17.6, x, 6.34, 0);
+    box(backdrop, paleStone, 5.66, 0.43, 17.9, x, 12.42, 0);
+  }
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 4.05;
+    for (const [bottom, width] of [[1.25, 2.2], [6.46, 1.8]]) {
+      archPanel(x, bottom, 8.015, width + 0.26, 2.52, paleStone);
+      archPanel(x, bottom + 0.12, 8.032, width, 2.36, windowGlass);
+      box(backdrop, paleStone, 0.085, 2.43, 0.055, x, bottom + 1.32, 8.067);
+      box(backdrop, paleStone, width + 0.48, 0.13, 0.34, x, bottom, 8.05);
+    }
+  }
+  // The projecting five-arch central balcony.
+  box(backdrop, paleStone, 22, 0.37, 2.2, 0, 5.94, 8.90);
+  box(backdrop, paleStone, 22, 0.18, 0.18, 0, 7.0, 9.96);
+  for (let i = -15; i <= 15; i++) {
+    cyl(backdrop, paleStone, 0.095, 0.12, 0.87, i * 0.7, 6.48, 9.96, 8);
+  }
+  for (const x of [-10.6, -6.36, -2.12, 2.12, 6.36, 10.6]) {
+    cyl(backdrop, paleStone, 0.16, 0.21, 3.66, x, 8.30, 9.82, 12);
+  }
+  box(backdrop, paleStone, 22, 0.33, 2.35, 0, 10.32, 8.9);
+
+  const towerX = 3.4;
+  cyl(backdrop, paleStone, 3.24, 3.33, 5.2, towerX, 13.8, -1.1, 32);
+  cyl(backdrop, ochre, 3.15, 3.20, 0.20, towerX, 14.07, -1.1, 32);
+  cyl(backdrop, paleStone, 3.40, 3.35, 0.28, towerX, 16.51, -1.1, 32);
+  cyl(backdrop, paleStone, 3.41, 3.25, 0.22, towerX, 17.45, -1.1, 32);
+  for (let i = 0; i < 26; i++) {
+    const angle = i * Math.PI * 2 / 26;
+    cyl(backdrop, paleStone, 0.105, 0.14, 0.78,
+      towerX + Math.cos(angle) * 3.26, 16.98, -1.1 + Math.sin(angle) * 3.26, 8);
+  }
+  cyl(backdrop, M.iron, 0.025, 0.065, 3.6, towerX, 19.0, -1.1, 8);
+  const flagMap = flagTexture();
+  const castleFlag = add(backdrop, new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.42),
+    new THREE.MeshBasicMaterial({ map: flagMap, side: THREE.DoubleSide })), towerX + 1.3, 19.86, -1.1);
+  castleFlag.rotation.y = 0.13;
+  backdrop.traverse((object) => { if (object.isMesh) object.raycast = () => {}; });
+
   // The city skyline far off.
   {
     const bw = T.buildingWindows({ seed: 12 });
@@ -429,29 +497,33 @@ export function buildBandera(ctx) {
   const SY = 28;
   const flagGeo = new THREE.PlaneGeometry(FLAG_W, FLAG_H, SX, SY).translate(FLAG_W / 2, -FLAG_H / 2, 0);
   const base = flagGeo.attributes.position.array.slice();
-  const flagMat = new THREE.MeshStandardMaterial({ map: flagTexture(), side: THREE.DoubleSide, roughness: 0.85 });
+  const flagMat = new THREE.MeshStandardMaterial({ map: flagMap, side: THREE.DoubleSide, roughness: 0.85 });
   const flag = add(group, new THREE.Mesh(flagGeo, flagMat), HOIST, POLE_H + 0.4, 0);
   flag.castShadow = true;
   flag.receiveShadow = true;
-  flag.customDepthMaterial = undefined;
+  flagGeo.computeBoundingSphere();
+  flagGeo.boundingSphere.radius += 5; // Include the largest wind-driven displacement.
   interact(flag, { label: (h) => (h.distance < 70 ? 'Look up at the flag' : null), act: () => lookUp() });
-  function waveFlag(t) {
+  let windMix = 0;
+  let flagTime = 0;
+  function waveFlag(t, wind) {
     const p = flagGeo.attributes.position.array;
     for (let i = 0; i < p.length; i += 3) {
       const x = base[i];
       const y = base[i + 1];
       const k = x / FLAG_W; // 0 at the pole, 1 at the fly end
       const amp = Math.pow(k, 0.8);
-      // Big slow ripples running down the flag, with smaller fast ones on top.
-      const z = (Math.sin(x * 0.32 - t * 2.1 + y * 0.05) * 1.1 + Math.sin(x * 0.85 - t * 3.6 + y * 0.18) * 0.3) * amp;
-      p[i] = x - amp * (0.6 + Math.sin(t * 0.7) * 0.25); // the cloth bunches up a little
-      p[i + 1] = y - amp * amp * (0.8 + Math.sin(t * 0.5 + x * 0.1) * 0.3); // and sags at the fly end
-      p[i + 2] = z;
+      const swell = Math.sin(x * 0.32 - t * 2.1 + y * 0.05) * (1.1 + wind * 2.5);
+      const flutter = Math.sin(x * 0.85 - t * 3.6 + y * 0.18) * (0.3 + wind * 0.72);
+      const lift = Math.sin(t * 1.65 - x * 0.16 + y * 0.1) * wind * 1.38;
+      p[i] = x - amp * (0.6 - 0.38 * wind + Math.sin(t * 0.7) * (0.25 + 0.42 * wind));
+      p[i + 1] = y + amp * amp * (lift - 0.8 + wind * 0.50 - Math.sin(t * 0.5 + x * 0.1) * 0.3);
+      p[i + 2] = (swell + flutter) * amp;
     }
     flagGeo.attributes.position.needsUpdate = true;
     flagGeo.computeVertexNormals();
   }
-  waveFlag(0);
+  waveFlag(0, 0);
   function lookUp() {
     const p = ctx.player().pos;
     const yaw = Math.atan2(-(HOIST + FLAG_W * 0.45 - p.x), -(0 - p.z));
@@ -588,6 +660,7 @@ export function buildBandera(ctx) {
     cast(g);
     return { g, legs, arms };
   }
+  const stallFlags = [];
   STALLS.forEach((st, si) => {
     // The stall faces +x, towards the flag.
     const s = node(group, -30, 0, st.z, Math.PI / 2);
@@ -604,11 +677,12 @@ export function buildBandera(ctx) {
     const sign = add(s, new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.45), new THREE.MeshBasicMaterial({ map: T.boardSign(st.name, st.sub, { bg: st.stripe[0], fg: '#fff8e8' }), toneMapped: false })), 0, 2.55, 0.76);
     sign.rotation.x = -0.05;
     // Papel picado string along the front.
-    const flags = [];
     const cols = ['#e8417a', '#f2c14e', '#2f9a6a', '#3a6ad8', '#a64ad8', '#f2a23a'];
     for (let i = 0; i < 9; i++) {
-      const pp = add(s, new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.36), std({ color: cols[(i + si) % cols.length], side: THREE.DoubleSide, roughness: 0.9 })), -1.6 + i * 0.4, 2.12, 0.78);
-      flags.push(pp);
+      const panel = new THREE.PlaneGeometry(0.3, 0.36).translate(0, -0.18, 0);
+      const pp = add(s, new THREE.Mesh(panel, std({ color: cols[(i + si) % cols.length],
+        side: THREE.DoubleSide, roughness: 0.9 })), -1.6 + i * 0.4, 2.30, 0.78);
+      stallFlags.push(pp);
     }
     cast(s);
     // A vendor behind the table.
@@ -683,20 +757,31 @@ export function buildBandera(ctx) {
   // Trace from where you stand towards the sun: if that ray passes through
   // the flag, you're standing in its shadow.
   const shadowState = { t: 0, told: false };
+  const shadowRay = new THREE.Raycaster();
+  const shadowOrigin = new THREE.Vector3();
+  const shadowHits = [];
   function inFlagShadow(p) {
-    const y0 = p.y + 1.2;
-    const t = -p.z / sunDir.z; // where the ray reaches the flag's plane (z = 0)
-    if (t <= 0) return false;
-    const x = p.x + sunDir.x * t;
-    const y = y0 + sunDir.y * t;
-    return x > HOIST + 0.5 && x < HOIST + FLAG_W - 1.5 && y < POLE_H + 0.2 && y > POLE_H + 0.4 - FLAG_H - 1;
+    shadowOrigin.copy(p);
+    shadowOrigin.y += 0.06;
+    shadowRay.set(shadowOrigin, sunDir);
+    flag.updateWorldMatrix(true, false);
+    shadowHits.length = 0;
+    shadowRay.intersectObject(flag, false, shadowHits);
+    return shadowHits.length > 0;
   }
 
   let time = 0;
   function update(dt) {
     time += dt;
     const t = time;
-    waveFlag(t);
+    windMix = THREE.MathUtils.damp(windMix, api.state.windy ? 1 : 0, 2.8, dt);
+    flagTime += dt * (1 + windMix * 1.75);
+    const gust = windMix * (0.86 + Math.sin(t * 1.8) * 0.14);
+    waveFlag(flagTime, gust);
+    for (const [i, panel] of stallFlags.entries()) {
+      panel.rotation.x = Math.sin(flagTime * 3.7 + i * 0.69) * (0.08 + gust * 0.55);
+      panel.rotation.z = Math.sin(flagTime * 2.6 - i * 0.4) * gust * 0.17;
+    }
     for (const w of walkers) {
       w.a += (w.dir * w.speed * dt) / w.r;
       const x = Math.cos(w.a) * w.r;

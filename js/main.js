@@ -1034,7 +1034,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (!state.playing) return;
-  if ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('.places-menu')) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('.places-menu, [data-bandera-wind]')) return;
   if (e.code === 'KeyZ' && !e.repeat) {
     openZooMap();
     return;
@@ -1046,6 +1046,7 @@ window.addEventListener('keydown', (e) => {
     useAction();
   }
   if (e.code === 'KeyN') toggleNight();
+  if (e.code === 'KeyV') toggleBanderaWind();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyK') toggleMask();
   if (e.code === 'KeyG') travel();
@@ -1212,6 +1213,20 @@ for (const stop of zooMapStops) {
     travel(destId);
   });
 }
+const windButtons = document.querySelectorAll('[data-bandera-wind]');
+function syncBanderaWind() {
+  for (const button of windButtons) {
+    button.hidden = loc !== bandera;
+    button.setAttribute('aria-pressed', String(banderaWorld.state.windy));
+  }
+}
+function toggleBanderaWind() {
+  if (loc !== bandera) return;
+  banderaWorld.state.windy = !banderaWorld.state.windy;
+  syncBanderaWind();
+  toast(banderaWorld.state.windy ? 'Gusts sweep across the plaza.' : 'The wind settles.');
+}
+for (const button of windButtons) button.addEventListener('click', toggleBanderaWind);
 $('#dayNight').addEventListener('click', toggleNight);
 function toggleMute() {
   const muted = sound.toggleMute();
@@ -1352,6 +1367,7 @@ function syncPlaceUI() {
     if (option.dataset.place === loc.id) option.setAttribute('aria-current', 'location');
     else option.removeAttribute('aria-current');
   }
+  syncBanderaWind();
   renderTasks();
 }
 async function travel(destId) {

@@ -182,6 +182,8 @@ body.touch #prompt { padding-left: 14px; }
 #pausePlaces > summary { display: inline-flex; }
 #pausePlaces .places-options { position: static; margin: 6px auto 0; }
 body:not(.in-hotel) #dayNight { display: none; }
+[data-bandera-wind][hidden] { display: none; }
+.pill[data-bandera-wind][aria-pressed="true"] { background: var(--teal); }
 
 /* Checklist */
 #tasks {

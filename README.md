@@ -287,9 +287,13 @@ middle, on a stepped stone base, stands a 50 m steel flagpole flying a
 giant Mexican flag (25 × 14.3 m) that ripples in the wind. The sun is high,
 so the flag's shadow lies across the paving and ripples along with it — walk
 into it. Read the plaque on the base, sit on a bench to look up at the
-flag, and watch the other visitors strolling round.
+flag, and watch the other visitors strolling round. Use **WIND** or press
+`V` at the plaza to turn on gusts that make the flag, its shadow, and the
+stall banners move more.
 
-Along the left side, three stalls sell traditional toys for $5 coins:
+A castle inspired by [Chapultepec Castle's architecture](https://mnh.inah.gob.mx/architecture)
+rises behind the shops. Along the left side, three stalls sell traditional
+toys for $5 coins:
 
 | Stall | Toys |
 | --- | --- |
