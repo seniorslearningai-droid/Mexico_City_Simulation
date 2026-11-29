@@ -1,11 +1,8 @@
 // The hotel outside Suite 602: an open-air atrium, an elevator you can ride,
-// a spiral staircase, a sky deck, and a lobby with steps down to the street.
+// a spiral staircase, and a lobby with steps down to the street.
 //
-// Floors 0-12 (the suite is on 6, at y = 0):
-//   12  the sky deck: the roof of the hotel, open to the sky and boarded
-//       over edge to edge (the well is covered up here), with loungers,
-//       umbrellas and palms; the elevator and stairs come up in a little house
-//   7-11 galleries with locked doors
+// Floors 0-12 (the suite is on 6, at y = 0); the roof is above 12:
+//   7-12 galleries with locked doors (12 is the top floor)
 //   6   your floor: the vestibule to Suite 602
 //   2-5 galleries with locked doors
 //   1   the bottom of the well: a courtyard with couches, a fountain, palms
@@ -30,19 +27,10 @@ import * as T from './textures.js';
 
 const FH = 3.15; // floor-to-floor height
 const OUR_K = 6;
-const TOP_K = 12; // the roof: floor 12 is the open-air sky deck on top
+const TOP_K = 13; // the roof (no floor up there: the elevator stops at 12)
 const MAX_K = 12; // the highest floor
-const SKY_K = MAX_K; // the sky deck on the top floor
 const levelY = (k) => (k - OUR_K) * FH;
 const ROOF = levelY(TOP_K);
-// The little house on the roof over the elevator and the stairs.
-const HOUSE = { x0: 9.4, x1: 13.65, z0: 11.2, z1: 18.95 };
-const HOUSE_TOP = ROOF + 2.9;
-// The roof's outline (the sky deck's parapet).
-const BX0 = -26;
-const BX1 = 26;
-const BZ0 = -5.15;
-const BZ1 = 30;
 const L0 = levelY(0); // lobby floor
 const L1 = levelY(1);
 const X0 = -10; // the well's west wall
@@ -85,7 +73,7 @@ const RIGHT_X = [4.0, -1.5, -7.0];
 
 // Where elevator 1's cab stands on each floor (its door threshold, facing -x).
 const cabAt = (k) => (k === 0 ? new THREE.Vector3(LB.x1, L0, HOTEL_ELEVATOR.lobby.z) : new THREE.Vector3(XC, levelY(k), LIFT_Z));
-const floorName = (k) => (k === 0 ? 'Lobby' : k === 12 ? 'Sky deck' : k === 1 ? 'Courtyard' : `Floor ${k}`);
+const floorName = (k) => (k === 0 ? 'Lobby' : k === 1 ? 'Courtyard' : `Floor ${k}`);
 
 export function buildAtrium(ctx) {
   const group = new THREE.Group();
@@ -93,7 +81,7 @@ export function buildAtrium(ctx) {
   const state = { level: OUR_K, riding: false };
   let stairProgress = null;
   const keyed = []; // [levelKey, collider]
-  const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K || k === SKY_K ? k : 'gal');
+  const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K ? k : 'gal');
   const geos = {};
   const push = (key, geo) => (geos[key] || (geos[key] = [])).push(geo);
   const boxGeo = (x0, y0, z0, x1, y1, z1) => {
@@ -121,7 +109,6 @@ export function buildAtrium(ctx) {
     brass: std({ color: 0xc8a050, metalness: 0.9, roughness: 0.3 }),
     marble: std({ map: T.marble(), color: 0xf0ece4, roughness: 0.3 }),
     stone: std({ map: T.paving(), color: 0xd8d0c4, roughness: 0.85 }),
-    deck: std({ map: T.woodFloor(), color: 0xc89a6a, roughness: 0.8 }),
     plant: std({ color: 0x3e7a3a, roughness: 0.9, side: THREE.DoubleSide }),
     pot: std({ color: 0xb8643a, roughness: 0.8 }),
     sofa: std({ map: T.fabric(), color: 0x2f6a6a, roughness: 0.95 }),
@@ -132,7 +119,6 @@ export function buildAtrium(ctx) {
     lit: new THREE.MeshBasicMaterial({ color: 0xfff2d8 }),
     dark: std({ color: 0x1a1c20, roughness: 0.4 }),
     white: std({ color: 0xf4f0ea, roughness: 0.6 }),
-    canvas: std({ color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide }),
   };
   const mesh = (geo, mat) => {
     const m = new THREE.Mesh(geo, mat);
@@ -205,22 +191,15 @@ export function buildAtrium(ctx) {
   push('wall', boxGeo(X0, 2.85, ZL, XC, ROOF, ZL + 0.02));
   push('wall', boxGeo(X0, WB, ZR - 0.02, XC, ROOF, ZR));
   push('wall', boxGeo(X0, WB, ZL, X0 + 0.02, ROOF, ZR));
-  push('wall', boxGeo(XC - 0.02, WB, ZL, XC, ROOF, HOUSE.z0));
-  push('wall', boxGeo(XC - 0.02, WB, HOUSE.z0, XC, HOUSE_TOP, LIFT_Z - 0.55));
-  push('wall', boxGeo(XC - 0.02, WB, LIFT_Z + 0.55, XC, HOUSE_TOP, portalZ0));
-  push('wall', boxGeo(XC - 0.02, WB, portalZ1, XC, HOUSE_TOP, ZR));
+  push('wall', boxGeo(XC - 0.02, WB, ZL, XC, ROOF, LIFT_Z - 0.55));
+  push('wall', boxGeo(XC - 0.02, WB, LIFT_Z + 0.55, XC, ROOF, portalZ0));
+  push('wall', boxGeo(XC - 0.02, WB, portalZ1, XC, ROOF, ZR));
   push('wall', boxGeo(XC - 0.02, WB, portalZ0, XC, L1, portalZ1));
   push('wall', boxGeo(XC - 0.02, WB, LIFT_Z - 0.55, XC, L1, LIFT_Z + 0.55));
-  for (let k = 1; k <= TOP_K; k++) {
-    const above = k === TOP_K ? HOUSE_TOP : levelY(k + 1);
-    push('wall', boxGeo(XC - 0.02, levelY(k) + 2.2, LIFT_Z - 0.55, XC, above, LIFT_Z + 0.55));
-    push('wall', boxGeo(XC - 0.02, levelY(k) + 2.45, portalZ0, XC, above, portalZ1));
+  for (let k = 1; k < TOP_K; k++) {
+    push('wall', boxGeo(XC - 0.02, levelY(k) + 2.2, LIFT_Z - 0.55, XC, levelY(k + 1), LIFT_Z + 0.55));
+    push('wall', boxGeo(XC - 0.02, levelY(k) + 2.45, portalZ0, XC, levelY(k + 1), portalZ1));
   }
-  // The rest of the roof house: its north, south and east walls and roof.
-  push('wall', boxGeo(XC, ROOF, HOUSE.z0, HOUSE.x1, HOUSE_TOP, HOUSE.z0 + 0.1));
-  push('wall', boxGeo(XC, ROOF, HOUSE.z1 - 0.02, HOUSE.x1, HOUSE_TOP, HOUSE.z1 + 0.1));
-  push('wall', boxGeo(HOUSE.x1 - 0.1, ROOF, HOUSE.z0, HOUSE.x1, HOUSE_TOP, HOUSE.z1));
-  push('slab', boxGeo(XC - 0.2, HOUSE_TOP, HOUSE.z0 - 0.2, HOUSE.x1 + 0.2, HOUSE_TOP + 0.18, HOUSE.z1 + 0.2));
 
   for (let k = 1; k <= TOP_K; k++) {
     const y = levelY(k);
@@ -229,19 +208,7 @@ export function buildAtrium(ctx) {
     push('slab', boxGeo(X0, y - 0.3, ZRR, XR, y, ZR));
     push('slab', boxGeo(XR, y - 0.3, ZL, XC, y, ZR));
     if (k === 1) push('stone', boxGeo(X0, y - 0.3, ZLR, XR, y, ZRR)); // the courtyard floor
-    if (k === TOP_K) {
-      // The sky deck covers the well too, and the whole roof round it.
-      push('slab', boxGeo(X0, y - 0.3, ZLR, XR, y, ZRR));
-      push('deck', boxGeo(BX0, y - 0.02, BZ0, BX1, y + 0.012, HOUSE.z0));
-      push('deck', boxGeo(BX0, y - 0.02, HOUSE.z0, XC - 0.02, y + 0.012, HOUSE.z1));
-      push('deck', boxGeo(HOUSE.x1, y - 0.02, HOUSE.z0, BX1, y + 0.012, HOUSE.z1));
-      push('deck', boxGeo(BX0, y - 0.02, HOUSE.z1, BX1, y + 0.012, BZ1));
-      elevatorFrame(XC - 0.02, y, LIFT_Z);
-      push('brass', boxGeo(XC - 0.06, y + 1.04, LIFT_Z + 0.74, XC - 0.02, y + 1.16, LIFT_Z + 0.82));
-      elevatorFrame(XC - 0.02, y, LIFT2_Z);
-      push('steel', boxGeo(XC - 0.08, y, LIFT2_Z - 0.55, XC - 0.05, y + 2.2, LIFT2_Z + 0.55));
-      continue;
-    }
+    if (k === TOP_K) continue;
     const floorMat = 'carpet';
     push(floorMat, boxGeo(X0, y, ZL + 0.02, XR, y + 0.012, ZLR));
     push(floorMat, boxGeo(X0, y, ZRR, XR, y + 0.012, ZR - 0.02));
@@ -259,15 +226,14 @@ export function buildAtrium(ctx) {
         push('rail', boxGeo(x - 0.02, y, ZRR + 0.03, x + 0.02, y + 1.0, ZRR + 0.07));
       }
     }
-    // Room doors (your own, on floor 6, is in its vestibule instead; the
-    // sky deck on 12 has none).
-    for (const x of k === SKY_K ? [] : LEFT_X) {
+    // Room doors (your own, on floor 6, is in its vestibule instead).
+    for (const x of LEFT_X) {
       if (k === OUR_K && x === -1.1) continue;
       push('frame', boxGeo(x - 0.6, y, ZL + 0.02, x + 0.6, y + 2.3, ZL + 0.05));
       push('door', boxGeo(x - 0.5, y, ZL + 0.05, x + 0.5, y + 2.15, ZL + 0.08));
       push('brass', boxGeo(x + 0.33, y + 0.97, ZL + 0.08, x + 0.43, y + 1.03, ZL + 0.13));
     }
-    for (const x of k === SKY_K ? [] : RIGHT_X) {
+    for (const x of RIGHT_X) {
       push('frame', boxGeo(x - 0.6, y, ZR - 0.05, x + 0.6, y + 2.3, ZR - 0.02));
       push('door', boxGeo(x - 0.5, y, ZR - 0.08, x + 0.5, y + 2.15, ZR - 0.05));
       push('brass', boxGeo(x - 0.43, y + 0.97, ZR - 0.13, x - 0.33, y + 1.03, ZR - 0.08));
@@ -286,7 +252,7 @@ export function buildAtrium(ctx) {
   // ======================= the open spiral staircase =======================
   {
     const shaft = HOTEL_STAIRWELL;
-    const top = HOUSE_TOP;
+    const top = ROOF;
     const wall = 0.09;
     push('wall', boxGeo(XC, L0, shaft.z0, shaft.x1, top, shaft.z0 + wall));
     push('wall', boxGeo(XC, L0, shaft.z1 - wall, shaft.x1, top, shaft.z1));
@@ -533,7 +499,7 @@ export function buildAtrium(ctx) {
       label: (h) => (h.distance < 3.5 ? 'Talk to the receptionist' : null),
       act: () => {
         ctx.sound.bell && ctx.sound.bell();
-        ctx.toast('“¡Buenas tardes! Welcome to Air BnB. You’re in Suite 602 on the sixth floor — your key card is in your backpack. Don’t miss the sky deck on 12!”', 6500);
+        ctx.toast('“¡Buenas tardes! Welcome to Air BnB. You’re in Suite 602 on the sixth floor — your key card is in your backpack.”', 6500);
       },
     });
     // A couch along the south wall, facing the front doors, with a low table.
@@ -619,82 +585,8 @@ export function buildAtrium(ctx) {
     solid(0, STAIR_X1 + 0.3, z0 - 0.05, SW1, z0 + 0.3);
   }
 
-  // A lounger: rot turns it (0 = you face +z); msg is what you see from it.
-  function lounger(x, y, z, rot, key, msg) {
-    const g = new THREE.Group();
-    const b = (w, h, d, bx, by, bz, m) => {
-      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      o.position.set(bx, by, bz);
-      g.add(o);
-      return o;
-    };
-    b(0.7, 0.08, 1.4, 0, 0.32, 0.2, M.white);
-    b(0.7, 0.08, 0.7, 0, 0.55, -0.62, M.white).rotation.x = -0.75;
-    for (const [lx, lz] of [[-0.3, 0.8], [0.3, 0.8], [-0.3, -0.6], [0.3, -0.6]]) b(0.05, 0.3, 0.05, lx, 0.15, lz, M.wood);
-    b(0.66, 0.06, 1.3, 0, 0.38, 0.22, M.sofa2);
-    g.rotation.y = rot;
-    add(g, x, y, z);
-    const fx = Math.sin(rot);
-    const fz = Math.cos(rot);
-    interact(g, {
-      label: (h) => (h.distance < 3 ? 'Lie back on the lounger' : null),
-      act: () => {
-        ctx.sit({ eye: new THREE.Vector3(x - fx * 0.1, y + 0.95, z - fz * 0.1), yaw: Math.atan2(-fx, -fz), pitch: 0.12, calm: true });
-        ctx.complete('deck');
-        ctx.toast(msg, 5200);
-      },
-    });
-    const along = Math.abs(fx) > 0.5;
-    solid(key, x - (along ? 0.95 : 0.4), z - (along ? 0.4 : 0.95), x + (along ? 0.95 : 0.4), z + (along ? 0.4 : 0.95));
-  }
-
-  // ======================= floor 12: the sky deck on the roof =======================
-  {
-    const y = ROOF;
-    const msg = 'The whole city spreads out below: Reforma, the Ángel, and the volcanoes on the horizon.';
-    // Parapet round the edge of the roof.
-    push('wall', boxGeo(BX0 - 0.25, y, BZ0 - 0.25, BX1 + 0.25, y + 1.1, BZ0));
-    push('wall', boxGeo(BX0 - 0.25, y, BZ1, BX1 + 0.25, y + 1.1, BZ1 + 0.25));
-    push('wall', boxGeo(BX0 - 0.25, y, BZ0, BX0, y + 1.1, BZ1));
-    push('wall', boxGeo(BX1, y, BZ0, BX1 + 0.25, y + 1.1, BZ1));
-    solid(SKY_K, BX0 - 0.3, BZ0 - 0.3, BX1 + 0.3, BZ0 + 0.1);
-    solid(SKY_K, BX0 - 0.3, BZ1 - 0.1, BX1 + 0.3, BZ1 + 0.3);
-    solid(SKY_K, BX0 - 0.3, BZ0, BX0 + 0.1, BZ1);
-    solid(SKY_K, BX1 - 0.1, BZ0, BX1 + 0.3, BZ1);
-    // The roof house: you go in only through the elevator and the stair opening.
-    solid(SKY_K, XC - 0.1, HOUSE.z0 - 0.15, HOUSE.x1 + 0.15, HOUSE.z0 + 0.15);
-    solid(SKY_K, XC - 0.1, HOUSE.z1 - 0.15, HOUSE.x1 + 0.15, HOUSE.z1 + 0.15);
-    solid(SKY_K, HOUSE.x1 - 0.15, HOUSE.z0, HOUSE.x1 + 0.15, HOUSE.z1);
-    solid(SKY_K, XC - 0.1, HOUSE.z0, XC + 0.3, LIFT_Z - 0.55);
-    solid(SKY_K, XC - 0.1, LIFT_Z + 0.55, XC + 0.3, portalZ0);
-    solid(SKY_K, XC - 0.1, portalZ1, XC + 0.3, HOUSE.z1);
-    const sk = mesh(new THREE.PlaneGeometry(1.1, 0.34), plate('SKY DECK · 12', 512, 160));
-    sk.position.set(XC - 0.03, y + 2.65, 15.1);
-    sk.rotation.y = -Math.PI / 2;
-    // Loungers in rows facing the avenue, umbrellas between them, palms and
-    // flower planters round the edge.
-    const umbrella = (x, z) => {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 8), M.dark), x, y + 1.15, z);
-      add(new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.45, 12, 1, true), M.canvas), x, y + 2.3, z);
-      round(SKY_K, x, z, 0.15);
-    };
-    for (const [i, x] of [-20, -16, -12, -6, -2, 2, 14, 18, 22].entries()) {
-      lounger(x, y, 1.5, Math.PI, SKY_K, msg);
-      if (i % 2 === 0) umbrella(x + 2, 1.0);
-    }
-    for (const [i, x] of [-7, -3, 1, 5].entries()) {
-      lounger(x, y, 14.0, Math.PI, SKY_K, 'Right over the courtyard, twelve floors up, with nothing but sky above you.');
-      if (i % 2 === 0) umbrella(x + 2, 13.5);
-    }
-    for (const x of [-22, -14, -6, 2, 10, 18]) palm(x, y, BZ1 - 0.8, SKY_K);
-    for (const z of [3, 22]) palm(BX0 + 0.8, y, z, SKY_K);
-    const flowers = std({ color: 0xe8417a, roughness: 0.8 });
-    for (const x of [-22, -12, 8, 18]) {
-      add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.4, 0.4), M.wood), x, y + 0.2, BZ0 + 0.35);
-      add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 0.32), flowers), x, y + 0.45, BZ0 + 0.35);
-      solid(SKY_K, x - 1.0, BZ0 + 0.1, x + 1.0, BZ0 + 0.6);
-    }
-  }
+  // The roof: just a cap over the elevator shaft (there's no floor 13).
+  push('slab', boxGeo(XC, ROOF, LIFT_Z - 0.85, XC + 1.85, ROOF + 0.2, LIFT_Z + 0.85));
 
   // ======================= elevator 1: a cab you can ride =======================
   const cab = new THREE.Group();
@@ -861,10 +753,7 @@ export function buildAtrium(ctx) {
   function arrived(k) {
     if (k === 0) ctx.toast('The lobby. Say hola at reception, or go out the front doors and down the steps to Reforma.', 5000);
     else if (k === 1) ctx.toast('The courtyard at the bottom of the well: couches, a fountain, and the sky far above.', 4500);
-    else if (k === SKY_K) {
-      ctx.toast('Floor 12, the sky deck: the open-air roof of the hotel, boarded over from edge to edge.', 4200);
-      ctx.complete('deck');
-    } else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on the left.', 3200);
+    else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on the left.', 3200);
     else ctx.toast(`Floor ${k}. Nothing to do here but wander — every door is locked.`, 3200);
   }
   async function call() {
@@ -927,7 +816,7 @@ export function buildAtrium(ctx) {
       const pl = plateMeshes[n];
       const x = side === 'L' ? LEFT_X[i] : RIGHT_X[i];
       const ours = k === OUR_K && side === 'L' && i === 1;
-      if (!gallery || ours || k === SKY_K) {
+      if (!gallery || ours) {
         pr.position.y = FAR;
         pl.position.y = FAR;
         return;
@@ -987,7 +876,6 @@ export function buildAtrium(ctx) {
       if (next === stairProgress && pos.x < bridgeEdge) {
         if (pos.x < STAIR_ENTRY_X) {
           stairProgress = null;
-          if (floor === MAX_K) ctx.complete('deck');
         } else {
           pos.z = STAIR_CENTER_Z + THREE.MathUtils.clamp(dz, -opening, opening);
         }

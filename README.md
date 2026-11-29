@@ -89,7 +89,7 @@ Suite 602 is a whole apartment. Walk in through the front door and:
   - Inside the closet is a **second bathroom** with a bathtub you can fill.
 
 The interior doors open and close, and you can sit on the couch and the
-chairs and lie on the beds. A sixteen-item checklist tracks your progress
+chairs and lie on the beds. A fifteen-item checklist tracks your progress
 as you settle in and explore the hotel.
 
 ### The rest of the hotel
@@ -108,16 +108,15 @@ the floors, and they open on your floor. Call it from any floor with the
 button beside its doors. Elevator 2 is out of service.
 
 Follow the **Escaleras / Stairs** signs beside the elevators to the open
-spiral staircase. Walk up or down between the lobby and the sky deck on
+spiral staircase. Walk up or down between the lobby and the top floor,
 floor 12. In the lobby, the passage starts opposite the street doors.
 
 | Floor | What's there |
 | --- | --- |
-| 12 | The **sky deck**: the hotel's roof, open to the sky with no ceiling, boarded over edge to edge (the well is covered up here, so there's no U), with loungers facing the avenue, umbrellas, palms and flower planters; the elevator and stairs come up in a little roof house |
-| 7-11 | Galleries round the well; nothing to do but wander, and every door is locked |
+| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |
-| 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising above you to the sky deck |
+| 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising to the sky above |
 | 0 | The **lobby** (about the size of the suite's living and dining room together): a receptionist behind the check-in counter, a couch, and glass front doors onto **wide steps down to street level** on Paseo de la Reforma |
 
 ## Arena México
