@@ -1,5 +1,5 @@
 // The hotel outside Suite 602: an open-air atrium, an elevator you can ride,
-// a lobby with steps down to the street, and a deck on the roof.
+// a spiral staircase, a sky deck, and a lobby with steps down to the street.
 //
 // Floors 0-12 (the suite is on 6, at y = 0); the roof is above 12:
 //   12  the sky deck, the top floor: wooden decking, loungers and palms
@@ -23,28 +23,41 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meterUV } from './room.js';
-import { GROUND, STREET_Y } from './city.js';
+import { STREET_Y, HOTEL_STAIRWELL, HOTEL_STAIR_HALL } from './city.js';
 import * as T from './textures.js';
 
 const FH = 3.15; // floor-to-floor height
 const OUR_K = 6;
 const TOP_K = 13; // the roof (no floor up there: the elevator stops at 12)
 const MAX_K = 12; // the highest floor
-const SKY_K = 12; // a second deck, on the galleries just below the roof
+const SKY_K = MAX_K; // the sky deck on the top floor
 const levelY = (k) => (k - OUR_K) * FH;
 const ROOF = levelY(TOP_K);
 const L0 = levelY(0); // lobby floor
 const L1 = levelY(1);
 const X0 = -10; // the well's west wall
 const XR = 7.0; // the well's east edge (start of the bottom gallery)
-const XC = 9.4; // the elevator core's face
+const XC = HOTEL_STAIRWELL.x0; // the core's face
 const ZL = 9.15; // the left rooms' wall
 const ZLR = 11.55; // left railing
 const ZRR = 16.55; // right railing
 const ZR = 18.95; // the right rooms' wall
 const LIFT_Z = 12.4; // elevator 1 (z of its door's centre)
 const LIFT2_Z = 14.3; // elevator 2
-const STAIRS_Z = 17.3;
+const STAIR_CENTER_X = 11.65;
+const STAIR_CENTER_Z = 17.26;
+const STAIR_INNER = 0.52;
+const STAIR_OUTER = 1.65;
+const STAIR_PORTAL = 0.64;
+const STAIR_ENTRY_X = XC + 0.015;
+const LANDING_ANGLE = 0.46;
+const TURN = Math.PI * 2;
+const FLIGHT_STEPS = 18;
+const STEP_ANGLE = (TURN - 2 * LANDING_ANGLE) / FLIGHT_STEPS;
+const STEP_RISE = FH / FLIGHT_STEPS;
+const stairPoint = (angle, radius, y) => new THREE.Vector3(
+  STAIR_CENTER_X - Math.cos(angle) * radius, y, STAIR_CENTER_Z + Math.sin(angle) * radius,
+);
 // The lobby (floor 0): right under the suite's living and dining room.
 const LB = { x0: -3.1, x1: 1.0, z0: -5.15, z1: 3.4 };
 const STEP_RUN = 0.38;
@@ -65,6 +78,7 @@ export function buildAtrium(ctx) {
   const group = new THREE.Group();
   const api = {};
   const state = { level: OUR_K, riding: false };
+  let stairProgress = null;
   const keyed = []; // [levelKey, collider]
   const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K || k === SKY_K ? k : 'gal');
   const geos = {};
@@ -168,9 +182,10 @@ export function buildAtrium(ctx) {
   };
 
   // ======================= the well and its galleries =======================
-  // Walls round the well from the courtyard (floor 1) to the roof. The core
-  // wall has a gap for elevator 1's doors on every floor.
+  // The core has openings for elevator 1 and the spiral stair landings.
   const WB = L1 - 0.3;
+  const portalZ0 = STAIR_CENTER_Z - STAIR_PORTAL;
+  const portalZ1 = STAIR_CENTER_Z + STAIR_PORTAL;
   push('wall', boxGeo(X0, WB, ZL, XC, 0, ZL + 0.02));
   push('wall', boxGeo(X0, 0, ZL, -3.0, 2.85, ZL + 0.02));
   push('wall', boxGeo(0.5, 0, ZL, XC, 2.85, ZL + 0.02));
@@ -178,9 +193,14 @@ export function buildAtrium(ctx) {
   push('wall', boxGeo(X0, WB, ZR - 0.02, XC, ROOF, ZR));
   push('wall', boxGeo(X0, WB, ZL, X0 + 0.02, ROOF, ZR));
   push('wall', boxGeo(XC - 0.02, WB, ZL, XC, ROOF, LIFT_Z - 0.55));
-  push('wall', boxGeo(XC - 0.02, WB, LIFT_Z + 0.55, XC, ROOF, ZR));
+  push('wall', boxGeo(XC - 0.02, WB, LIFT_Z + 0.55, XC, ROOF, portalZ0));
+  push('wall', boxGeo(XC - 0.02, WB, portalZ1, XC, ROOF, ZR));
+  push('wall', boxGeo(XC - 0.02, WB, portalZ0, XC, L1, portalZ1));
   push('wall', boxGeo(XC - 0.02, WB, LIFT_Z - 0.55, XC, L1, LIFT_Z + 0.55));
-  for (let k = 1; k < TOP_K; k++) push('wall', boxGeo(XC - 0.02, levelY(k) + 2.2, LIFT_Z - 0.55, XC, levelY(k + 1), LIFT_Z + 0.55));
+  for (let k = 1; k < TOP_K; k++) {
+    push('wall', boxGeo(XC - 0.02, levelY(k) + 2.2, LIFT_Z - 0.55, XC, levelY(k + 1), LIFT_Z + 0.55));
+    push('wall', boxGeo(XC - 0.02, levelY(k) + 2.45, portalZ0, XC, levelY(k + 1), portalZ1));
+  }
 
   for (let k = 1; k <= TOP_K; k++) {
     const y = levelY(k);
@@ -220,17 +240,108 @@ export function buildAtrium(ctx) {
       push('door', boxGeo(x - 0.5, y, ZR - 0.08, x + 0.5, y + 2.15, ZR - 0.05));
       push('brass', boxGeo(x - 0.43, y + 0.97, ZR - 0.13, x - 0.33, y + 1.03, ZR - 0.08));
     }
-    // Elevator frames and call buttons, elevator 2's doors, the stair door.
+    // Elevator frames and call buttons, and elevator 2's doors.
     elevatorFrame(XC - 0.02, y, LIFT_Z);
     push('brass', boxGeo(XC - 0.06, y + 1.04, LIFT_Z + 0.74, XC - 0.02, y + 1.16, LIFT_Z + 0.82));
     elevatorFrame(XC - 0.02, y, LIFT2_Z);
     push('steel', boxGeo(XC - 0.08, y, LIFT2_Z - 0.55, XC - 0.05, y + 2.2, LIFT2_Z + 0.55));
-    push('frame', boxGeo(XC - 0.05, y, STAIRS_Z - 0.65, XC - 0.02, y + 2.3, STAIRS_Z + 0.65));
-    push('door', boxGeo(XC - 0.08, y, STAIRS_Z - 0.55, XC - 0.05, y + 2.15, STAIRS_Z + 0.55));
     for (const x of [-9.2, -4.3, 1.8, 6.2]) {
       push('sconce', boxGeo(x - 0.12, y + 1.9, ZL + 0.02, x + 0.12, y + 2.15, ZL + 0.09));
       push('sconce', boxGeo(x - 0.12, y + 1.9, ZR - 0.09, x + 0.12, y + 2.15, ZR - 0.02));
     }
+  }
+
+  // ======================= the open spiral staircase =======================
+  {
+    const shaft = HOTEL_STAIRWELL;
+    const top = ROOF;
+    const wall = 0.09;
+    push('wall', boxGeo(XC, L0, shaft.z0, shaft.x1, top, shaft.z0 + wall));
+    push('wall', boxGeo(XC, L0, shaft.z1 - wall, shaft.x1, top, shaft.z1));
+    push('wall', boxGeo(shaft.x1 - wall, L0, shaft.z0 + wall, shaft.x1, top, shaft.z1 - wall));
+    push('slab', boxGeo(XC, top, shaft.z0, shaft.x1, top + 0.18, shaft.z1));
+
+    const treads = [];
+    function tread(from, to, y, depth, isLanding = false) {
+      const shape = new THREE.Shape();
+      const segments = isLanding ? 8 : 3;
+      const start = stairPoint(from, STAIR_OUTER, y);
+      const end = stairPoint(to, STAIR_OUTER, y);
+      shape.moveTo(start.x, -start.z);
+      if (isLanding) {
+        shape.lineTo(XC, -start.z);
+        shape.lineTo(XC, -end.z);
+        shape.lineTo(end.x, -end.z);
+      } else {
+        for (let i = 1; i <= segments; i++) {
+          const p = stairPoint(from + (to - from) * i / segments, STAIR_OUTER, y);
+          shape.lineTo(p.x, -p.z);
+        }
+      }
+      for (let i = segments; i >= 0; i--) {
+        const p = stairPoint(from + (to - from) * i / segments, STAIR_INNER, y);
+        shape.lineTo(p.x, -p.z);
+      }
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      treads.push(geo.rotateX(-Math.PI / 2).translate(0, y - depth, 0));
+    }
+    function railBetween(a, b) {
+      const length = a.distanceTo(b);
+      const middle = a.clone().lerp(b, 0.5);
+      const turn = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize(),
+      );
+      push('rail', new THREE.BoxGeometry(0.047, length + 0.015, 0.047)
+        .applyQuaternion(turn).translate(middle.x, middle.y, middle.z));
+    }
+    const postTop = levelY(MAX_K) + 1.1;
+    const post = mesh(new THREE.CylinderGeometry(0.22, 0.22, postTop - L0, 24), M.rail);
+    post.position.set(STAIR_CENTER_X, (postTop + L0) / 2, STAIR_CENTER_Z);
+    const stairSign = plate('ESCALERAS / STAIRS', 640, 144);
+    for (let k = 0; k <= MAX_K; k++) {
+      const y = levelY(k);
+      tread(-LANDING_ANGLE, LANDING_ANGLE, y, 0.22, true);
+      const sign = mesh(new THREE.PlaneGeometry(1.34, 0.23), stairSign);
+      sign.position.set(XC - 0.095, y + 2.55, STAIR_CENTER_Z);
+      sign.rotation.y = -Math.PI / 2;
+      const lamp = mesh(new THREE.BoxGeometry(0.36, 0.12, 0.06), M.sconce);
+      lamp.position.set(STAIR_CENTER_X, y + 1.98, shaft.z1 - wall - 0.05);
+
+      for (let i = 0; i < 6; i++) {
+        const a = -LANDING_ANGLE + 2 * LANDING_ANGLE * i / 6;
+        const b = a + 2 * LANDING_ANGLE / 6;
+        railBetween(stairPoint(a, STAIR_INNER, y + 0.94), stairPoint(b, STAIR_INNER, y + 0.94));
+      }
+      for (const a of [-LANDING_ANGLE, LANDING_ANGLE]) {
+        const end = stairPoint(a, STAIR_OUTER, y + 0.94);
+        const start = new THREE.Vector3(XC + 0.04, end.y, end.z);
+        railBetween(start, end);
+        railBetween(start, new THREE.Vector3(start.x, y, start.z));
+      }
+      if (k === MAX_K || k === 0) {
+        const end = k === MAX_K ? -LANDING_ANGLE : LANDING_ANGLE;
+        for (const h of [0.52, 0.94]) {
+          railBetween(stairPoint(end, STAIR_INNER, y + h), stairPoint(end, STAIR_OUTER, y + h));
+        }
+      }
+      if (k === 0) continue;
+      for (let i = 0; i < FLIGHT_STEPS; i++) {
+        const a = LANDING_ANGLE + i * STEP_ANGLE;
+        const b = a + STEP_ANGLE;
+        const stepY = y - (i + 1) * STEP_RISE;
+        tread(a, b, stepY, 0.22);
+        for (const r of [STAIR_INNER, STAIR_OUTER]) {
+          railBetween(stairPoint(a, r, stepY + STEP_RISE + 0.94), stairPoint(b, r, stepY + 0.94));
+          if (i % 2 === 0) {
+            const middle = (a + b) / 2;
+            railBetween(stairPoint(middle, r, stepY), stairPoint(middle, r, stepY + 0.94 + STEP_RISE / 2));
+          }
+        }
+      }
+    }
+    mesh(mergeGeometries(treads), M.slab);
+    treads.forEach(geo => geo.dispose());
   }
 
   // ======================= floor 6: your vestibule =======================
@@ -253,7 +364,8 @@ export function buildAtrium(ctx) {
     } else solid(key, X0, 9.0, XC, ZL + 0.08);
     solid(key, X0, ZR - 0.08, XC, ZR + 0.2);
     solid(key, XC - 0.1, ZL, XC + 0.3, LIFT_Z - 0.55);
-    solid(key, XC - 0.1, LIFT_Z + 0.55, XC + 0.3, ZR);
+    solid(key, XC - 0.1, LIFT_Z + 0.55, XC + 0.3, portalZ0);
+    solid(key, XC - 0.1, portalZ1, XC + 0.3, ZR);
     solid(key, X0 - 0.4, ZL, X0 + 0.08, ZR);
     if (key !== 1) {
       solid(key, X0, ZLR - 0.12, XR + 0.1, ZLR + 0.02);
@@ -335,7 +447,10 @@ export function buildAtrium(ctx) {
     push('white', boxGeo(x0, y + H, z0, x1, y + H + 0.1, z1));
     // (The walls stand 2 cm inside the building's own faces so they don't flicker.)
     push('wall', boxGeo(x0, y, z0, x0 + 0.02, y + H, z1)); // west
-    push('wall', boxGeo(x0, y, z1 - 0.02, x1, y + H, z1)); // south
+    const hall = HOTEL_STAIR_HALL;
+    push('wall', boxGeo(x0, y, z1 - 0.02, hall.x0, y + H, z1)); // south, with stairs passage
+    push('wall', boxGeo(hall.x1, y, z1 - 0.02, x1, y + H, z1));
+    push('wall', boxGeo(hall.x0, y + 2.35, z1 - 0.02, hall.x1, y + H, z1));
     push('wall', boxGeo(x1 - 0.02, y, z0, x1, y + H, -0.55)); // east, with elevator 1
     push('wall', boxGeo(x1 - 0.02, y, 0.55, x1, y + H, z1));
     push('wall', boxGeo(x1 - 0.02, y + 2.2, -0.55, x1, y + H, 0.55));
@@ -390,14 +505,13 @@ export function buildAtrium(ctx) {
       },
     });
     // A couch along the south wall, facing the front doors, with a low table.
-    sofa(-1.05, y, z1 - 0.55, Math.PI, M.sofa, 0, null);
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 0.55), M.wood), -1.05, y + 0.2, z1 - 1.55);
-    solid(0, -1.62, z1 - 1.85, -0.48, z1 - 1.25);
+    sofa(-1.82, y, z1 - 0.55, Math.PI, M.sofa, 0, null);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 0.55), M.wood), -1.82, y + 0.2, z1 - 1.55);
+    solid(0, -2.39, z1 - 1.85, -1.25, z1 - 1.25);
     const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.6), std({ map: T.rug(), roughness: 1 })), -1.05, y + 0.008, -2.5);
     rug.rotation.x = -Math.PI / 2;
     palm(-2.65, y, z0 + 0.55, 0);
     palm(0.55, y, z0 + 0.55, 0);
-    palm(0.55, y, z1 - 0.5, 0);
     // Pendant lights.
     for (const z of [-3.0, 1.5]) {
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.6, 4), M.dark), -1.05, y + H - 0.3, z);
@@ -408,11 +522,39 @@ export function buildAtrium(ctx) {
     }
     // Walls of the lobby (the front has the open doors).
     solid(0, x0 - 0.3, z0, x0 + 0.05, z1);
-    solid(0, x0, z1 - 0.05, x1, z1 + 0.3);
+    solid(0, x0, z1 - 0.05, hall.x0, z1 + 0.3);
+    solid(0, hall.x1, z1 - 0.05, x1, z1 + 0.3);
     solid(0, x1 - 0.05, z0, x1 + 0.3, -0.55);
     solid(0, x1 - 0.05, 0.55, x1 + 0.3, z1);
     solid(0, x0, z0 - 0.05, DX0, z0 + 0.08);
     solid(0, DX1, z0 - 0.05, x1, z0 + 0.08);
+
+    // The passage turns under the courtyard and joins the bottom stair landing.
+    for (const [ax, az, bx, bz] of [
+      [hall.x0, hall.z0, hall.x1, hall.turnZ1],
+      [hall.x1, hall.turnZ0, XC, hall.turnZ1],
+    ]) {
+      push('marble', boxGeo(ax, y - 0.1, az, bx, y + 0.005, bz));
+      push('white', boxGeo(ax, y + H - 0.04, az, bx, y + H, bz));
+    }
+    for (const [ax, az, bx, bz] of [
+      [hall.x0, hall.z0, hall.x0 + 0.04, hall.turnZ1],
+      [hall.x1 - 0.04, hall.z0, hall.x1, hall.turnZ0 + 0.04],
+      [hall.x1, hall.turnZ0, XC, hall.turnZ0 + 0.04],
+      [hall.x0, hall.turnZ1 - 0.04, XC, hall.turnZ1],
+      [XC - 0.08, hall.turnZ0, XC, portalZ0],
+      [XC - 0.08, portalZ1, XC, hall.turnZ1],
+    ]) {
+      push('wall', boxGeo(ax, y, az, bx, y + H, bz));
+      solid(0, ax, az, bx, bz);
+    }
+    push('wall', boxGeo(XC - 0.08, y + 2.45, portalZ0, XC, y + H, portalZ1));
+    const lobbyStairs = mesh(new THREE.PlaneGeometry(1.4, 0.24), plate('ESCALERAS / STAIRS', 640, 144));
+    lobbyStairs.position.set((hall.x0 + hall.x1) / 2, y + 2.55, z1 - 0.032);
+    lobbyStairs.rotation.y = Math.PI;
+    for (const [x, z] of [[0.08, 5.6], [0.08, 9.8], [0.08, 14.2], [2.65, 17.3], [6.8, 17.3]]) {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, 0.25), M.sconce), x, y + H - 0.06, z);
+    }
 
     // The front steps down to the street, between two low walls with planters.
     for (let i = 0; i < STEPS; i++) {
@@ -717,27 +859,6 @@ export function buildAtrium(ctx) {
   const lift2 = hidden();
   lift2.scale.set(0.1, 2.2, 1.3);
   lift2.userData.interact = { label: (h) => (h.distance < 3 ? 'Elevator 2' : null), act: () => ctx.toast('A little sign says “FUERA DE SERVICIO” — elevator 2 is out of service. Use elevator 1.', 3600) };
-  const stairs = hidden();
-  stairs.scale.set(0.1, 2.15, 1.1);
-  stairs.userData.interact = {
-    label: (h) => {
-      if (h.distance > 3 || state.riding) return null;
-      const to = stairTarget();
-      return `Take the stairs ${to < state.level ? 'down' : 'up'} to ${floorName(to).toLowerCase()}`;
-    },
-    act: () => walkStairs(),
-  };
-  const stairTarget = () => (state.level === 1 ? 2 : state.level - 1);
-  async function walkStairs() {
-    const to = stairTarget();
-    state.riding = true;
-    await ctx.fade(floorName(to), to < state.level ? 'Down a flight of stairs…' : 'Up a flight of stairs…', () => {
-      setLevel(to);
-      ctx.player().place({ x: XR + 1.2, z: STAIRS_Z - 0.3, yaw: Math.PI / 2, pitch: 0.05 });
-    });
-    state.riding = false;
-    arrived(to);
-  }
   const FAR = -9999;
   function moveFollowers(k) {
     const o = cabAt(k);
@@ -765,12 +886,12 @@ export function buildAtrium(ctx) {
       pl.rotation.y = side === 'L' ? 0 : Math.PI;
     });
     lift2.position.set(XC - 0.08, gallery ? y + 1.1 : FAR, LIFT2_Z);
-    stairs.position.set(XC - 0.08, gallery ? y + 1.075 : FAR, STAIRS_Z);
   }
 
   // ======================= levels =======================
   const suiteSaved = new Map();
-  function setLevel(k) {
+  function setLevel(k, onStairs = false) {
+    if (!onStairs) stairProgress = null;
     const was = state.level;
     state.level = k;
     const key = levelKey(k);
@@ -788,8 +909,53 @@ export function buildAtrium(ctx) {
 
   for (const [key, list] of Object.entries(geos)) mesh(mergeGeometries(list), M[key]);
 
+  // The same x/z positions occur on every turn. Keep an unwrapped angle so
+  // the player can walk either way and step off at any landing.
+  function limit(pos, radius) {
+    const dz = pos.z - STAIR_CENTER_Z;
+    const opening = STAIR_PORTAL - radius;
+    const angle = Math.atan2(dz, STAIR_CENTER_X - pos.x);
+    if (stairProgress === null) {
+      if (pos.x < STAIR_ENTRY_X || pos.x > XC + 0.22 || Math.abs(dz) > opening) return;
+      stairProgress = (MAX_K - state.level) * TURN + angle;
+    }
+
+    const change = angle - stairProgress;
+    const next = stairProgress + Math.atan2(Math.sin(change), Math.cos(change));
+    stairProgress = THREE.MathUtils.clamp(next, -LANDING_ANGLE, MAX_K * TURN + LANDING_ANGLE);
+    const revolutions = Math.round(stairProgress / TURN);
+    const local = stairProgress - revolutions * TURN;
+    const atLanding = Math.abs(local) <= LANDING_ANGLE + 1e-8;
+    if (atLanding) {
+      const floor = MAX_K - revolutions;
+      if (floor !== state.level) setLevel(floor, true);
+      const bridgeEdge = STAIR_CENTER_X - (STAIR_OUTER - radius) * Math.cos(LANDING_ANGLE);
+      if (next === stairProgress && pos.x < bridgeEdge) {
+        if (pos.x < STAIR_ENTRY_X) {
+          stairProgress = null;
+          if (floor === MAX_K) ctx.complete('deck');
+        } else {
+          pos.z = STAIR_CENTER_Z + THREE.MathUtils.clamp(dz, -opening, opening);
+        }
+        return;
+      }
+    }
+
+    const r = THREE.MathUtils.clamp(Math.hypot(pos.x - STAIR_CENTER_X, dz), STAIR_INNER + radius, STAIR_OUTER - radius);
+    pos.x = STAIR_CENTER_X - Math.cos(local) * r;
+    pos.z = STAIR_CENTER_Z + Math.sin(local) * r;
+  }
+
   // Where the floor is under you on each level.
   function floorAt(x, z) {
+    if (stairProgress !== null && x >= STAIR_ENTRY_X) {
+      const turns = Math.floor(stairProgress / TURN);
+      const phase = stairProgress - turns * TURN;
+      if (phase <= LANDING_ANGLE) return levelY(MAX_K - turns);
+      if (phase >= TURN - LANDING_ANGLE) return levelY(MAX_K - turns - 1);
+      const step = 1 + Math.floor((phase - LANDING_ANGLE) / STEP_ANGLE);
+      return levelY(MAX_K - turns) - step * STEP_RISE;
+    }
     const k = state.level;
     if (k !== 0) return levelY(k);
     if (z >= LB.z0) return L0;
@@ -835,6 +1001,7 @@ export function buildAtrium(ctx) {
     ride,
     call,
     floorAt,
+    limit,
     update,
   });
   return api;

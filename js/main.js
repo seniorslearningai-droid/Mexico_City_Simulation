@@ -209,7 +209,7 @@ async function fadeThrough(title, sub, mid) {
   fadeEl.classList.remove('show');
   state.traveling = false;
 }
-const atrium = buildAtrium({ toast, complete, sound, sit: (seat) => player.sit(seat), player: () => player, fade: (t, s, mid) => fadeThrough(t, s, mid), suite: room.colliders.slice() });
+const atrium = buildAtrium({ toast, complete, sound, sit: (seat) => player.sit(seat), player: () => player, suite: room.colliders.slice() });
 room.group.add(atrium.group);
 room.colliders.push(...atrium.colliders);
 
@@ -242,6 +242,7 @@ const hotel = {
   root: room.group,
   colliders: room.colliders,
   floorAt: (x, z) => atrium.floorAt(x, z),
+  limit: atrium.limit,
   spawn: SUITE_SPAWN,
   saved: null,
   enter() {
@@ -719,7 +720,8 @@ loc = hotel;
 arenaWorld.group.visible = false;
 
 player = new Player(camera, room.colliders);
-player.floorAt = hotel.floorAt; // the hotel has two levels: your floor and the lobby
+player.floorAt = hotel.floorAt;
+player.limit = hotel.limit;
 player.place(hotel.spawn);
 
 // ---------- avatar (only seen in the bathroom mirror, layer 1) ----------

@@ -104,9 +104,12 @@ every other door is locked.
 
 At the bottom of the U is **elevator 1**, which you can walk into. Press a
 floor on the panel by the door (0-12); the doors close, the display counts
-the floors, and they open on your floor. (Elevator 2 is out of service; the
-stair door takes you one floor at a time.) Call it from any floor with the
-button beside its doors.
+the floors, and they open on your floor. Call it from any floor with the
+button beside its doors. Elevator 2 is out of service.
+
+Follow the **Escaleras / Stairs** signs beside the elevators to the open
+spiral staircase. Walk up or down between the lobby and the sky deck on
+floor 12. In the lobby, the passage starts opposite the street doors.
 
 | Floor | What's there |
 | --- | --- |
