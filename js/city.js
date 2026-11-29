@@ -12,8 +12,17 @@ const HOTEL_FLOOR_HEIGHT = 3.15;
 const LOBBY_Y = -SUITE_FLOOR * HOTEL_FLOOR_HEIGHT;
 export const GROUND = LOBBY_Y - 1.6;
 export const STREET_Y = GROUND + 0.2; // the sidewalk (the avenue's surface)
+// Leave air around the cab so its steel walls are clear of the building faces.
+export const HOTEL_ELEVATOR = {
+  lobby: { x: 1, z: 0 },
+  gallery: { x: 9.4, z: 12.4 },
+  cabHalfWidth: 0.85,
+  cabDepth: 1.65,
+  shaftHalfWidth: 1.0,
+  shaftDepth: 1.85,
+};
 // Stairwell and ground-floor corridor cutouts shared with the atrium.
-export const HOTEL_STAIRWELL = { x0: 9.4, x1: 13.45, z0: 15.58, z1: 18.94 };
+export const HOTEL_STAIRWELL = { x0: HOTEL_ELEVATOR.gallery.x, x1: 13.45, z0: 15.58, z1: 18.94 };
 export const HOTEL_STAIR_HALL = { x0: -0.7, x1: 0.85, z0: 3.4, turnZ0: 16.5, turnZ1: 18.1 };
 const HOTEL_ROOF = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT; // floor 12 is the open-air sky deck on top
 const HOTEL_FRONT = -5.15; // facade plane (z)
@@ -279,15 +288,19 @@ export function buildWorld(scene) {
   const L1 = LOBBY_Y + F;
   const stair = HOTEL_STAIRWELL;
   const hall = HOTEL_STAIR_HALL;
+  const { lobby, gallery, shaftHalfWidth, shaftDepth } = HOTEL_ELEVATOR;
+  const lobbyBack = lobby.x + shaftDepth;
+  const shaftZ0 = gallery.z - shaftHalfWidth;
+  const shaftZ1 = gallery.z + shaftHalfWidth;
   facadeBox(-26, GROUND, HOTEL_FRONT, -10.75, HOTEL_ROOF, 9.15);
   facadeBox(5.15, GROUND, HOTEL_FRONT, 26, HOTEL_ROOF, 9.15);
   facadeBox(-10.75, GROUND, HOTEL_FRONT, 5.15, LOBBY_Y, 9.15); // plinth
   facadeBox(-10.75, LOBBY_Y, HOTEL_FRONT, -3.1, L1, 9.15); // floor 0, round the lobby
-  facadeBox(2.6, LOBBY_Y, HOTEL_FRONT, 5.15, L1, 9.15);
+  facadeBox(lobbyBack, LOBBY_Y, HOTEL_FRONT, 5.15, L1, 9.15);
   facadeBox(-3.1, LOBBY_Y, hall.z0, hall.x0, L1, 9.15);
-  facadeBox(hall.x1, LOBBY_Y, hall.z0, 2.6, L1, 9.15);
-  facadeBox(1.0, LOBBY_Y, HOTEL_FRONT, 2.6, L1, -0.8);
-  facadeBox(1.0, LOBBY_Y, 0.8, 2.6, L1, 3.4);
+  facadeBox(hall.x1, LOBBY_Y, hall.z0, lobbyBack, L1, 9.15);
+  facadeBox(lobby.x, LOBBY_Y, HOTEL_FRONT, lobbyBack, L1, lobby.z - shaftHalfWidth);
+  facadeBox(lobby.x, LOBBY_Y, lobby.z + shaftHalfWidth, lobbyBack, L1, hall.z0);
   facadeBox(-10.75, L1, HOTEL_FRONT, 5.15, -0.26, 9.15);
   facadeBox(-10.75, 2.95, HOTEL_FRONT, 5.15, HOTEL_ROOF, 9.15);
   facadeBox(-26, GROUND, 18.95, 26, HOTEL_ROOF, 30);
@@ -301,11 +314,11 @@ export function buildWorld(scene) {
   facadeBox(9.4, LOBBY_Y, 9.15, 26, L1 - 0.3, stair.z0);
   facadeBox(9.4, LOBBY_Y, stair.z1, 26, L1 - 0.3, 18.95);
   facadeBox(stair.x1, LOBBY_Y, stair.z0, 26, L1 - 0.3, stair.z1);
-  facadeBox(9.4, L1 - 0.3, 9.15, 26, HOTEL_ROOF, 11.6);
-  facadeBox(9.4, L1 - 0.3, 13.2, 26, HOTEL_ROOF, stair.z0);
+  facadeBox(gallery.x, L1 - 0.3, 9.15, 26, HOTEL_ROOF, shaftZ0);
+  facadeBox(gallery.x, L1 - 0.3, shaftZ1, 26, HOTEL_ROOF, stair.z0);
   facadeBox(9.4, L1 - 0.3, stair.z1, 26, HOTEL_ROOF, 18.95);
   facadeBox(stair.x1, L1 - 0.3, stair.z0, 26, HOTEL_ROOF, stair.z1);
-  facadeBox(11.2, L1 - 0.3, 11.6, 26, HOTEL_ROOF, 13.2);
+  facadeBox(gallery.x + shaftDepth, L1 - 0.3, shaftZ0, 26, HOTEL_ROOF, shaftZ1);
   // Neighbouring balconies above, below and beside ours.
   const balc = [];
   const lastBalcony = Math.floor((HOTEL_ROOF - 2.95) / HOTEL_FLOOR_HEIGHT);

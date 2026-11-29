@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meterUV } from './room.js';
-import { STREET_Y, HOTEL_STAIRWELL, HOTEL_STAIR_HALL } from './city.js';
+import { STREET_Y, HOTEL_ELEVATOR, HOTEL_STAIRWELL, HOTEL_STAIR_HALL } from './city.js';
 import * as T from './textures.js';
 
 const FH = 3.15; // floor-to-floor height
@@ -52,8 +52,11 @@ const ZL = 9.15; // the left rooms' wall
 const ZLR = 11.55; // left railing
 const ZRR = 16.55; // right railing
 const ZR = 18.95; // the right rooms' wall
-const LIFT_Z = 12.4; // elevator 1 (z of its door's centre)
+const LIFT_Z = HOTEL_ELEVATOR.gallery.z; // elevator 1 (z of its door's centre)
 const LIFT2_Z = 14.3; // elevator 2
+const { cabHalfWidth, cabDepth } = HOTEL_ELEVATOR;
+const CAB_SIDE = cabHalfWidth - 0.05;
+const CAB_BACK = cabDepth - 0.05;
 const STAIR_CENTER_X = 11.65;
 const STAIR_CENTER_Z = 17.26;
 const STAIR_INNER = 0.52;
@@ -69,7 +72,7 @@ const stairPoint = (angle, radius, y) => new THREE.Vector3(
   STAIR_CENTER_X - Math.cos(angle) * radius, y, STAIR_CENTER_Z + Math.sin(angle) * radius,
 );
 // The lobby (floor 0): right under the suite's living and dining room.
-const LB = { x0: -3.1, x1: 1.0, z0: -5.15, z1: 3.4 };
+const LB = { x0: -3.1, x1: HOTEL_ELEVATOR.lobby.x, z0: -5.15, z1: 3.4 };
 const STEP_RUN = 0.38;
 const STEPS = 8;
 const STAIR_X0 = -3.6;
@@ -81,7 +84,7 @@ const LEFT_X = [-7.0, -1.1, 4.0];
 const RIGHT_X = [4.0, -1.5, -7.0];
 
 // Where elevator 1's cab stands on each floor (its door threshold, facing -x).
-const cabAt = (k) => (k === 0 ? new THREE.Vector3(LB.x1, L0, 0.0) : new THREE.Vector3(XC, levelY(k), LIFT_Z));
+const cabAt = (k) => (k === 0 ? new THREE.Vector3(LB.x1, L0, HOTEL_ELEVATOR.lobby.z) : new THREE.Vector3(XC, levelY(k), LIFT_Z));
 const floorName = (k) => (k === 0 ? 'Lobby' : k === 12 ? 'Sky deck' : k === 1 ? 'Courtyard' : `Floor ${k}`);
 
 export function buildAtrium(ctx) {
@@ -703,14 +706,14 @@ export function buildAtrium(ctx) {
       cab.add(o);
       return o;
     };
-    b(0, -0.05, -0.8, 1.6, 0.02, 0.8, M.marble);
-    b(0, 2.4, -0.8, 1.6, 2.45, 0.8, M.white);
+    b(0, -0.05, -CAB_SIDE, CAB_BACK, 0.02, CAB_SIDE, M.marble);
+    b(0, 2.4, -CAB_SIDE, CAB_BACK, 2.45, CAB_SIDE, M.white);
     b(0.3, 2.38, -0.5, 1.3, 2.4, 0.5, M.lit);
-    b(1.6, 0, -0.85, 1.65, 2.45, 0.85, M.steel);
-    b(0, 0, 0.8, 1.6, 2.45, 0.85, M.steel);
-    b(0, 0, -0.85, 1.6, 2.45, -0.8, M.steel);
-    b(0.0, 0, -0.8, 0.06, 2.45, -0.55, M.steel);
-    b(0.0, 0, 0.55, 0.06, 2.45, 0.8, M.steel);
+    b(CAB_BACK, 0, -cabHalfWidth, cabDepth, 2.45, cabHalfWidth, M.steel);
+    b(0, 0, CAB_SIDE, CAB_BACK, 2.45, cabHalfWidth, M.steel);
+    b(0, 0, -cabHalfWidth, CAB_BACK, 2.45, -CAB_SIDE, M.steel);
+    b(0.0, 0, -CAB_SIDE, 0.06, 2.45, -0.55, M.steel);
+    b(0.0, 0, 0.55, 0.06, 2.45, CAB_SIDE, M.steel);
     b(0.0, 2.2, -0.55, 0.06, 2.45, 0.55, M.steel);
     b(1.5, 0.9, -0.6, 1.55, 0.95, 0.6, M.brass); // handrail
     const light = new THREE.PointLight(0xfff2dc, 4, 4, 1.5);
@@ -748,7 +751,7 @@ export function buildAtrium(ctx) {
   }
   drawPanel(-1, OUR_K);
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.6), new THREE.MeshBasicMaterial({ map: panelTex, toneMapped: false }));
-  panel.position.set(0.32, 1.35, 0.79);
+  panel.position.set(0.32, 1.35, CAB_SIDE - 0.01);
   panel.rotation.y = Math.PI;
   cab.add(panel);
   // Each button has its own (invisible) target, so you can aim at a floor.
@@ -759,7 +762,7 @@ export function buildAtrium(ctx) {
     const by = 1.35 + 0.3 - (120 + row * 54) / 512 * 0.6;
     const t = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), new THREE.MeshBasicMaterial());
     t.visible = false;
-    t.position.set(bx, by, 0.785);
+    t.position.set(bx, by, CAB_SIDE - 0.015);
     cab.add(t);
     t.userData.interact = {
       label: (h) => (h.distance < 2.5 && !state.riding ? `${k} · ${floorName(k)}` : null),
@@ -813,7 +816,7 @@ export function buildAtrium(ctx) {
   placeCab(OUR_K);
   const insideCab = (p) => {
     const o = cabAt(lift.k);
-    return state.level === lift.k && p.x > o.x - 0.05 && p.x < o.x + 1.6 && p.z > o.z - 0.8 && p.z < o.z + 0.8;
+    return state.level === lift.k && p.x > o.x - 0.05 && p.x < o.x + CAB_BACK && Math.abs(p.z - o.z) < CAB_SIDE;
   };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   async function ride(to) {
