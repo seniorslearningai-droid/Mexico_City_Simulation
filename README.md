@@ -111,7 +111,8 @@ button beside its doors.
 | Floor | What's there |
 | --- | --- |
 | 13 | **Top deck**: the roof, open to the sky, with loungers facing the avenue, umbrellas, palms and the whole city around you |
-| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked |
+| 12 | The **sky deck**: the galleries decked out like the roof, in warm wood with loungers, palms and flower planters along the railings (the roof deck is still above) |
+| 7-11 | Galleries round the well; nothing to do but wander, and every door is locked |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |
 | 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising to the sky above |

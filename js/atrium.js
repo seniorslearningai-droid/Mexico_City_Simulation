@@ -3,7 +3,8 @@
 //
 // Floors 0-13 (the suite is on 6, at y = 0):
 //   13  top deck: the roof, open to the sky, with loungers and the city view
-//   12  galleries with locked doors
+//   12  the sky deck: the galleries decked out like the roof, with loungers
+//       and palms (the roof deck is still above it)
 //   7-11 galleries with locked doors
 //   6   your floor: the vestibule to Suite 602
 //   2-5 galleries with locked doors
@@ -30,6 +31,7 @@ import * as T from './textures.js';
 const FH = 3.15; // floor-to-floor height
 const OUR_K = 6;
 const TOP_K = 13; // the roof deck
+const SKY_K = 12; // a second deck, on the galleries just below the roof
 const levelY = (k) => (k - OUR_K) * FH;
 const ROOF = levelY(TOP_K);
 const L0 = levelY(0); // lobby floor
@@ -70,7 +72,7 @@ export function buildAtrium(ctx) {
   const api = {};
   const state = { level: OUR_K, riding: false };
   const keyed = []; // [levelKey, collider]
-  const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K || k === TOP_K ? k : 'gal');
+  const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K || k === SKY_K || k === TOP_K ? k : 'gal');
   const geos = {};
   const push = (key, geo) => (geos[key] || (geos[key] = [])).push(geo);
   const boxGeo = (x0, y0, z0, x1, y1, z1) => {
@@ -188,9 +190,10 @@ export function buildAtrium(ctx) {
     push('slab', boxGeo(XR, y - 0.3, ZL, XC, y, ZR));
     if (k === 1) push('stone', boxGeo(X0, y - 0.3, ZLR, XR, y, ZRR)); // the courtyard floor
     if (k === TOP_K) continue;
-    push('carpet', boxGeo(X0, y, ZL + 0.02, XR, y + 0.006, ZLR));
-    push('carpet', boxGeo(X0, y, ZRR, XR, y + 0.006, ZR - 0.02));
-    push('carpet', boxGeo(XR, y, ZL + 0.02, XC - 0.02, y + 0.006, ZR - 0.02));
+    const floorMat = k === SKY_K ? 'deck' : 'carpet'; // floor 12 is decked like the roof
+    push(floorMat, boxGeo(X0, y, ZL + 0.02, XR, y + 0.012, ZLR));
+    push(floorMat, boxGeo(X0, y, ZRR, XR, y + 0.012, ZR - 0.02));
+    push(floorMat, boxGeo(XR, y, ZL + 0.02, XC - 0.02, y + 0.012, ZR - 0.02));
     if (k > 1) {
       // Glass railings round the well.
       push('glass', boxGeo(X0, y + 0.05, ZLR - 0.06, XR + 0.03, y + 1.0, ZLR - 0.04));
@@ -204,14 +207,15 @@ export function buildAtrium(ctx) {
         push('rail', boxGeo(x - 0.02, y, ZRR + 0.03, x + 0.02, y + 1.0, ZRR + 0.07));
       }
     }
-    // Room doors (your own, on floor 6, is in its vestibule instead).
-    for (const x of LEFT_X) {
+    // Room doors (your own, on floor 6, is in its vestibule instead; the
+    // sky deck on 12 has none).
+    for (const x of k === SKY_K ? [] : LEFT_X) {
       if (k === OUR_K && x === -1.1) continue;
       push('frame', boxGeo(x - 0.6, y, ZL + 0.02, x + 0.6, y + 2.3, ZL + 0.05));
       push('door', boxGeo(x - 0.5, y, ZL + 0.05, x + 0.5, y + 2.15, ZL + 0.08));
       push('brass', boxGeo(x + 0.33, y + 0.97, ZL + 0.08, x + 0.43, y + 1.03, ZL + 0.13));
     }
-    for (const x of RIGHT_X) {
+    for (const x of k === SKY_K ? [] : RIGHT_X) {
       push('frame', boxGeo(x - 0.6, y, ZR - 0.05, x + 0.6, y + 2.3, ZR - 0.02));
       push('door', boxGeo(x - 0.5, y, ZR - 0.08, x + 0.5, y + 2.15, ZR - 0.05));
       push('brass', boxGeo(x - 0.43, y + 0.97, ZR - 0.13, x - 0.33, y + 1.03, ZR - 0.08));
@@ -244,7 +248,7 @@ export function buildAtrium(ctx) {
   }
 
   // ======================= colliders for the gallery floors =======================
-  for (const key of ['gal', 6, 1]) {
+  for (const key of ['gal', 6, 1, SKY_K]) {
     if (key === 6) {
       solid(6, X0, 9.0, -3.0, ZL + 0.08);
       solid(6, 0.5, 9.0, XC, ZL + 0.08);
@@ -445,6 +449,58 @@ export function buildAtrium(ctx) {
     solid(0, STAIR_X1 + 0.3, z0 - 0.05, SW1, z0 + 0.3);
   }
 
+  // A lounger: rot turns it (0 = you face +z); msg is what you see from it.
+  function lounger(x, y, z, rot, key, msg) {
+    const g = new THREE.Group();
+    const b = (w, h, d, bx, by, bz, m) => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      o.position.set(bx, by, bz);
+      g.add(o);
+      return o;
+    };
+    b(0.7, 0.08, 1.4, 0, 0.32, 0.2, M.white);
+    b(0.7, 0.08, 0.7, 0, 0.55, -0.62, M.white).rotation.x = -0.75;
+    for (const [lx, lz] of [[-0.3, 0.8], [0.3, 0.8], [-0.3, -0.6], [0.3, -0.6]]) b(0.05, 0.3, 0.05, lx, 0.15, lz, M.wood);
+    b(0.66, 0.06, 1.3, 0, 0.38, 0.22, M.sofa2);
+    g.rotation.y = rot;
+    add(g, x, y, z);
+    const fx = Math.sin(rot);
+    const fz = Math.cos(rot);
+    interact(g, {
+      label: (h) => (h.distance < 3 ? 'Lie back on the lounger' : null),
+      act: () => {
+        ctx.sit({ eye: new THREE.Vector3(x - fx * 0.1, y + 0.95, z - fz * 0.1), yaw: Math.atan2(-fx, -fz), pitch: 0.12, calm: true });
+        ctx.complete('deck');
+        ctx.toast(msg, 5200);
+      },
+    });
+    const along = Math.abs(fx) > 0.5;
+    solid(key, x - (along ? 0.95 : 0.4), z - (along ? 0.4 : 0.95), x + (along ? 0.95 : 0.4), z + (along ? 0.4 : 0.95));
+  }
+
+  // ======================= floor 12: the sky deck =======================
+  {
+    const y = levelY(SKY_K);
+    const msg = 'The sky deck: warm wood underfoot, palms all round, and the well dropping away twelve floors below.';
+    // Loungers along the walls, facing along the galleries, with palms between.
+    for (const x of [-8.2, -3.6, 1.6]) lounger(x, y, ZL + 0.6, Math.PI / 2, SKY_K, msg);
+    for (const x of [6.0, 1.6, -3.6]) lounger(x, y, ZR - 0.6, -Math.PI / 2, SKY_K, msg);
+    for (const x of [-6.0, -1.0, 4.2]) palm(x, y, ZL + 0.5, SKY_K);
+    for (const x of [-8.6, -1.0, 4.0]) palm(x, y, ZR - 0.5, SKY_K);
+    // Planters of flowers along the railings.
+    const flowers = std({ color: 0xe8417a, roughness: 0.8 });
+    for (const x of [-7.5, -2.5, 2.5]) {
+      for (const z of [ZLR - 0.35, ZRR + 0.35]) {
+        add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 0.35), M.wood), x, y + 0.18, z);
+        add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.28), flowers), x, y + 0.4, z);
+        solid(SKY_K, x - 0.7, z - 0.18, x + 0.7, z + 0.18);
+      }
+    }
+    const sk = mesh(new THREE.PlaneGeometry(1.1, 0.34), plate('SKY DECK · 12', 512, 160));
+    sk.position.set(XC - 0.03, y + 2.55, 15.85);
+    sk.rotation.y = -Math.PI / 2;
+  }
+
   // ======================= floor 13: the top deck =======================
   {
     const y = ROOF;
@@ -492,37 +548,13 @@ export function buildAtrium(ctx) {
     solid(13, BX1 - 0.1, BZ0, BX1 + 0.3, BZ1);
     solid(13, X0 - 0.1, ZLR - 0.1, XR + 0.1, ZRR + 0.1);
     // Loungers in a row facing the avenue, with umbrellas between them.
-    const lounger = (x, z) => {
-      const g = new THREE.Group();
-      const b = (w, h, d, bx, by, bz, m) => {
-        const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-        o.position.set(bx, by, bz);
-        g.add(o);
-        return o;
-      };
-      b(0.7, 0.08, 1.4, 0, 0.32, 0.2, M.white);
-      b(0.7, 0.08, 0.7, 0, 0.55, -0.62, M.white).rotation.x = -0.75;
-      for (const [lx, lz] of [[-0.3, 0.8], [0.3, 0.8], [-0.3, -0.6], [0.3, -0.6]]) b(0.05, 0.3, 0.05, lx, 0.15, lz, M.wood);
-      b(0.66, 0.06, 1.3, 0, 0.38, 0.22, M.sofa2);
-      g.rotation.y = Math.PI; // backrest to the south, so you face the avenue
-      add(g, x, y, z);
-      interact(g, {
-        label: (h) => (h.distance < 3 ? 'Lie back on the lounger' : null),
-        act: () => {
-          ctx.sit({ eye: new THREE.Vector3(x, y + 0.95, z + 0.1), yaw: 0, pitch: 0.12, calm: true });
-          ctx.complete('deck');
-          ctx.toast('The whole city spreads out below: Reforma, the Ángel, and the volcanoes on the horizon.', 5200);
-        },
-      });
-      solid(13, x - 0.4, z - 0.95, x + 0.4, z + 0.95);
-    };
     const umbrella = (x, z) => {
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 8), M.dark), x, y + 1.15, z);
       add(new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.45, 12, 1, true), M.canvas), x, y + 2.3, z);
       round(13, x, z, 0.15);
     };
     for (const [i, x] of [-20, -16, -12, -6, -2, 2, 14, 18, 22].entries()) {
-      lounger(x, 1.5);
+      lounger(x, y, 1.5, Math.PI, 13, 'The whole city spreads out below: Reforma, the Ángel, and the volcanoes on the horizon.');
       if (i % 2 === 0) umbrella(x + 2, 1.0);
     }
     for (const x of [-22, -14, -6, 2, 10, 18]) palm(x, y, BZ1 - 0.8, 13);
@@ -697,6 +729,7 @@ export function buildAtrium(ctx) {
       ctx.toast('¡El top deck! The roof of the hotel, open to the sky, with all of Mexico City around you.', 5000);
       ctx.complete('deck');
     } else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on the left.', 3200);
+    else if (k === SKY_K) ctx.toast('Floor 12, the sky deck: loungers and palms round the well, one floor below the roof.', 4200);
     else ctx.toast(`Floor ${k}. Nothing to do here but wander — every door is locked.`, 3200);
   }
   async function call() {
@@ -780,7 +813,7 @@ export function buildAtrium(ctx) {
       const pl = plateMeshes[n];
       const x = side === 'L' ? LEFT_X[i] : RIGHT_X[i];
       const ours = k === OUR_K && side === 'L' && i === 1;
-      if (!gallery || ours) {
+      if (!gallery || ours || k === SKY_K) {
         pr.position.y = FAR;
         pl.position.y = FAR;
         return;
