@@ -47,18 +47,14 @@ const CAB_SIDE = cabHalfWidth - 0.05;
 const CAB_BACK = cabDepth - 0.05;
 const STAIR_CENTER_X = 11.65;
 const STAIR_CENTER_Z = 17.26;
-const STAIR_INNER = 0.52;
-const STAIR_OUTER = 1.65;
+const STAIR_INNER = 0.65;
+const STAIR_OUTER = 1.57;
 const STAIR_PORTAL = 0.64;
 const STAIR_ENTRY_X = XC + 0.015;
-const LANDING_ANGLE = 0.46;
 const TURN = Math.PI * 2;
-const FLIGHT_STEPS = 18;
-const STEP_ANGLE = (TURN - 2 * LANDING_ANGLE) / FLIGHT_STEPS;
-const STEP_RISE = FH / FLIGHT_STEPS;
-const stairPoint = (angle, radius, y) => new THREE.Vector3(
-  STAIR_CENTER_X - Math.cos(angle) * radius, y, STAIR_CENTER_Z + Math.sin(angle) * radius,
-);
+const FLIGHT_STEPS = 6;
+const TREAD_DEPTH = 2 * STAIR_INNER / FLIGHT_STEPS;
+const STEP_RISE = FH / (3 * FLIGHT_STEPS);
 // The lobby (floor 0): right under the suite's living and dining room.
 const LB = { x0: -3.1, x1: HOTEL_ELEVATOR.lobby.x, z0: -5.15, z1: 3.4 };
 const STEP_RUN = 0.38;
@@ -259,30 +255,13 @@ export function buildAtrium(ctx) {
     push('wall', boxGeo(shaft.x1 - wall, L0, shaft.z0 + wall, shaft.x1, top, shaft.z1 - wall));
     push('slab', boxGeo(XC, top, shaft.z0, shaft.x1, top + 0.18, shaft.z1));
 
-    const treads = [];
-    function tread(from, to, y, depth, isLanding = false) {
-      const shape = new THREE.Shape();
-      const segments = isLanding ? 8 : 3;
-      const start = stairPoint(from, STAIR_OUTER, y);
-      const end = stairPoint(to, STAIR_OUTER, y);
-      shape.moveTo(start.x, -start.z);
-      if (isLanding) {
-        shape.lineTo(XC, -start.z);
-        shape.lineTo(XC, -end.z);
-        shape.lineTo(end.x, -end.z);
-      } else {
-        for (let i = 1; i <= segments; i++) {
-          const p = stairPoint(from + (to - from) * i / segments, STAIR_OUTER, y);
-          shape.lineTo(p.x, -p.z);
-        }
-      }
-      for (let i = segments; i >= 0; i--) {
-        const p = stairPoint(from + (to - from) * i / segments, STAIR_INNER, y);
-        shape.lineTo(p.x, -p.z);
-      }
-      shape.closePath();
-      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
-      treads.push(geo.rotateX(-Math.PI / 2).translate(0, y - depth, 0));
+    const inner = STAIR_INNER;
+    const outer = STAIR_OUTER;
+    const entry = XC - STAIR_CENTER_X;
+    const point = (x, z, y) => new THREE.Vector3(STAIR_CENTER_X + x, y, STAIR_CENTER_Z + z);
+    function platform(a, b, y) {
+      push('slab', boxGeo(Math.min(a.x, b.x), y - 0.22, Math.min(a.z, b.z),
+        Math.max(a.x, b.x), y, Math.max(a.z, b.z)));
     }
     function railBetween(a, b) {
       const length = a.distanceTo(b);
@@ -293,53 +272,68 @@ export function buildAtrium(ctx) {
       push('rail', new THREE.BoxGeometry(0.047, length + 0.015, 0.047)
         .applyQuaternion(turn).translate(middle.x, middle.y, middle.z));
     }
+    const railHeight = 0.94;
+    function landingRail(a, b, y) {
+      railBetween(a, b);
+      railBetween(a, new THREE.Vector3(a.x, y, a.z));
+    }
     const postTop = levelY(MAX_K) + 1.1;
-    const post = mesh(new THREE.CylinderGeometry(0.22, 0.22, postTop - L0, 24), M.rail);
+    const post = mesh(new THREE.BoxGeometry(0.38, postTop - L0, 0.38), M.rail);
     post.position.set(STAIR_CENTER_X, (postTop + L0) / 2, STAIR_CENTER_Z);
     const stairSign = plate('ESCALERAS / STAIRS', 640, 144);
     for (let k = 0; k <= MAX_K; k++) {
       const y = levelY(k);
-      tread(-LANDING_ANGLE, LANDING_ANGLE, y, 0.22, true);
+      platform(point(-outer, -outer, y), point(-inner, outer, y), y);
+      platform(point(entry, -STAIR_PORTAL, y), point(-outer, STAIR_PORTAL, y), y);
       const sign = mesh(new THREE.PlaneGeometry(1.34, 0.23), stairSign);
       sign.position.set(XC - 0.095, y + 2.55, STAIR_CENTER_Z);
       sign.rotation.y = -Math.PI / 2;
       const lamp = mesh(new THREE.BoxGeometry(0.36, 0.12, 0.06), M.sconce);
       lamp.position.set(STAIR_CENTER_X, y + 1.98, shaft.z1 - wall - 0.05);
 
-      for (let i = 0; i < 6; i++) {
-        const a = -LANDING_ANGLE + 2 * LANDING_ANGLE * i / 6;
-        const b = a + 2 * LANDING_ANGLE / 6;
-        railBetween(stairPoint(a, STAIR_INNER, y + 0.94), stairPoint(b, STAIR_INNER, y + 0.94));
-      }
-      for (const a of [-LANDING_ANGLE, LANDING_ANGLE]) {
-        const end = stairPoint(a, STAIR_OUTER, y + 0.94);
-        const start = new THREE.Vector3(XC + 0.04, end.y, end.z);
-        railBetween(start, end);
-        railBetween(start, new THREE.Vector3(start.x, y, start.z));
+      const railY = y + railHeight;
+      landingRail(point(-inner, -inner, railY), point(-inner, inner, railY), y);
+      for (const side of [-1, 1]) {
+        const edge = point(-outer, side * outer, railY);
+        const bridge = point(-outer, side * STAIR_PORTAL, railY);
+        landingRail(edge, bridge, y);
+        landingRail(bridge, point(entry + 0.045, side * STAIR_PORTAL, railY), y);
+        railBetween(edge, point(-inner, side * outer, railY));
       }
       if (k === MAX_K || k === 0) {
-        const end = k === MAX_K ? -LANDING_ANGLE : LANDING_ANGLE;
-        for (const h of [0.52, 0.94]) {
-          railBetween(stairPoint(end, STAIR_INNER, y + h), stairPoint(end, STAIR_OUTER, y + h));
-        }
+        const side = k === MAX_K ? -1 : 1;
+        landingRail(point(-inner, side * inner, railY), point(-inner, side * outer, railY), y);
       }
       if (k === 0) continue;
-      for (let i = 0; i < FLIGHT_STEPS; i++) {
-        const a = LANDING_ANGLE + i * STEP_ANGLE;
-        const b = a + STEP_ANGLE;
-        const stepY = y - (i + 1) * STEP_RISE;
-        tread(a, b, stepY, 0.22);
-        for (const r of [STAIR_INNER, STAIR_OUTER]) {
-          railBetween(stairPoint(a, r, stepY + STEP_RISE + 0.94), stairPoint(b, r, stepY + 0.94));
+      // South, east and north flights meet at flat quarter-turn landings.
+      const flights = [point, (run, across, h) => point(across, -run, h),
+        (run, across, h) => point(-run, -across, h)];
+      flights.forEach((at, flight) => {
+        const startY = y - flight * FLIGHT_STEPS * STEP_RISE;
+        const endY = startY - FLIGHT_STEPS * STEP_RISE;
+        for (let i = 0; i < FLIGHT_STEPS; i++) {
+          const a = -inner + i * TREAD_DEPTH;
+          const b = i === FLIGHT_STEPS - 1 ? inner : a + TREAD_DEPTH;
+          const stepY = startY - (i + 1) * STEP_RISE;
+          platform(at(a, inner, stepY), at(b, outer, stepY), stepY);
           if (i % 2 === 0) {
             const middle = (a + b) / 2;
-            railBetween(stairPoint(middle, r, stepY), stairPoint(middle, r, stepY + 0.94 + STEP_RISE / 2));
+            for (const across of [inner, outer]) {
+              railBetween(at(middle, across, stepY), at(middle, across, stepY + railHeight + STEP_RISE / 2));
+            }
           }
         }
-      }
+        for (const across of [inner, outer]) {
+          railBetween(at(-inner, across, startY + railHeight), at(inner, across, endY + railHeight));
+        }
+        if (flight < flights.length - 1) {
+          platform(at(inner, inner, endY), at(outer, outer, endY), endY);
+          const corner = at(outer, outer, endY + railHeight);
+          landingRail(corner, at(inner, outer, endY + railHeight), endY);
+          railBetween(corner, at(outer, inner, endY + railHeight));
+        }
+      });
     }
-    mesh(mergeGeometries(treads), M.slab);
-    treads.forEach(geo => geo.dispose());
   }
 
   // ======================= floor 6: your vestibule =======================
@@ -855,48 +849,56 @@ export function buildAtrium(ctx) {
   // The same x/z positions occur on every turn. Keep an unwrapped angle so
   // the player can walk either way and step off at any landing.
   function limit(pos, radius) {
-    const dz = pos.z - STAIR_CENTER_Z;
+    let x = pos.x - STAIR_CENTER_X;
+    let z = pos.z - STAIR_CENTER_Z;
     const opening = STAIR_PORTAL - radius;
-    const angle = Math.atan2(dz, STAIR_CENTER_X - pos.x);
     if (stairProgress === null) {
-      if (pos.x < STAIR_ENTRY_X || pos.x > XC + 0.22 || Math.abs(dz) > opening) return;
-      stairProgress = (MAX_K - state.level) * TURN + angle;
+      if (pos.x < STAIR_ENTRY_X || pos.x > XC + 0.22 || Math.abs(z) > opening) return;
+      stairProgress = (MAX_K - state.level) * TURN;
     }
 
-    const change = angle - stairProgress;
-    const next = stairProgress + Math.atan2(Math.sin(change), Math.cos(change));
-    stairProgress = THREE.MathUtils.clamp(next, -LANDING_ANGLE, MAX_K * TURN + LANDING_ANGLE);
-    const revolutions = Math.round(stairProgress / TURN);
-    const local = stairProgress - revolutions * TURN;
-    const atLanding = Math.abs(local) <= LANDING_ANGLE + 1e-8;
-    if (atLanding) {
-      const floor = MAX_K - revolutions;
-      if (floor !== state.level) setLevel(floor, true);
-      const bridgeEdge = STAIR_CENTER_X - (STAIR_OUTER - radius) * Math.cos(LANDING_ANGLE);
-      if (next === stairProgress && pos.x < bridgeEdge) {
-        if (pos.x < STAIR_ENTRY_X) {
-          stairProgress = null;
-        } else {
-          pos.z = STAIR_CENTER_Z + THREE.MathUtils.clamp(dz, -opening, opening);
-        }
-        return;
+    const inner = STAIR_INNER + radius;
+    const outer = STAIR_OUTER - radius;
+    const clamp = THREE.MathUtils.clamp;
+    // The bridge is the only opening in the outer guardrail.
+    if (x < -outer && Math.abs(z) <= opening + 0.06) {
+      z = clamp(z, -opening, opening);
+    } else {
+      x = clamp(x, -outer, outer);
+      z = clamp(z, -outer, outer);
+      if (Math.abs(x) < inner && Math.abs(z) < inner) {
+        if (Math.abs(x) >= Math.abs(z)) x = x < 0 ? -inner : inner;
+        else z = z < 0 ? -inner : inner;
       }
     }
+    const change = Math.atan2(z, -x) - stairProgress;
+    stairProgress += Math.atan2(Math.sin(change), Math.cos(change));
+    // Block the closed ends of the staircase at floor 12 and the lobby.
+    if (stairProgress < 0 || stairProgress > MAX_K * TURN) x = Math.min(x, -inner);
+    pos.x = STAIR_CENTER_X + x;
+    pos.z = STAIR_CENTER_Z + z;
 
-    const r = THREE.MathUtils.clamp(Math.hypot(pos.x - STAIR_CENTER_X, dz), STAIR_INNER + radius, STAIR_OUTER - radius);
-    pos.x = STAIR_CENTER_X - Math.cos(local) * r;
-    pos.z = STAIR_CENTER_Z + Math.sin(local) * r;
+    if (x <= -STAIR_INNER) {
+      const floor = MAX_K - Math.round(stairProgress / TURN);
+      if (floor !== state.level) setLevel(floor, true);
+      if (pos.x < STAIR_ENTRY_X) stairProgress = null;
+    }
   }
 
   // Where the floor is under you on each level.
   function floorAt(x, z) {
     if (stairProgress !== null && x >= STAIR_ENTRY_X) {
-      const turns = Math.floor(stairProgress / TURN);
-      const phase = stairProgress - turns * TURN;
-      if (phase <= LANDING_ANGLE) return levelY(MAX_K - turns);
-      if (phase >= TURN - LANDING_ANGLE) return levelY(MAX_K - turns - 1);
-      const step = 1 + Math.floor((phase - LANDING_ANGLE) / STEP_ANGLE);
-      return levelY(MAX_K - turns) - step * STEP_RISE;
+      const dx = x - STAIR_CENTER_X;
+      const dz = z - STAIR_CENTER_Z;
+      if (dx <= -STAIR_INNER) return levelY(state.level);
+      const startY = levelY(MAX_K - Math.floor(stairProgress / TURN));
+      if (dx >= STAIR_INNER && Math.abs(dz) >= STAIR_INNER) {
+        return startY - (dz > 0 ? 1 : 2) * FLIGHT_STEPS * STEP_RISE;
+      }
+      const flight = dz > STAIR_INNER ? 0 : dz < -STAIR_INNER ? 2 : 1;
+      const run = flight === 0 ? dx : flight === 1 ? -dz : -dx;
+      const step = THREE.MathUtils.clamp(1 + Math.floor((run + STAIR_INNER) / TREAD_DEPTH), 1, FLIGHT_STEPS);
+      return startY - (flight * FLIGHT_STEPS + step) * STEP_RISE;
     }
     const k = state.level;
     if (k !== 0) return levelY(k);

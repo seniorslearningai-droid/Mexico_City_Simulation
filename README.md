@@ -108,8 +108,9 @@ the floors, and they open on your floor. Call it from any floor with the
 button beside its doors. Elevator 2 is out of service.
 
 Follow the **Escaleras / Stairs** signs beside the elevators to the open
-spiral staircase. Walk up or down between the lobby and the top floor,
-floor 12. In the lobby, the passage starts opposite the street doors.
+staircase, with straight flights and square landings. Walk up or down
+between the lobby and floor 12. In the lobby, the passage starts opposite
+the street doors.
 
 | Floor | What's there |
 | --- | --- |
