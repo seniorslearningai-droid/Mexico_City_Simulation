@@ -103,15 +103,14 @@ your room opens: there's a **Suite 602 key card in your backpack**, and
 every other door is locked.
 
 At the bottom of the U is **elevator 1**, which you can walk into. Press a
-floor on the panel by the door (0-13); the doors close, the display counts
+floor on the panel by the door (0-12); the doors close, the display counts
 the floors, and they open on your floor. (Elevator 2 is out of service; the
 stair door takes you one floor at a time.) Call it from any floor with the
 button beside its doors.
 
 | Floor | What's there |
 | --- | --- |
-| 13 | **Top deck**: the roof, open to the sky, with loungers facing the avenue, umbrellas, palms and the whole city around you |
-| 12 | The **sky deck**: the galleries decked out like the roof, in warm wood with loungers, palms and flower planters along the railings (the roof deck is still above) |
+| 12 | The **sky deck**, the top floor: warm wooden decking with loungers, palms and flower planters along the railings |
 | 7-11 | Galleries round the well; nothing to do but wander, and every door is locked |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |

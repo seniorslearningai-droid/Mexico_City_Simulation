@@ -36,7 +36,7 @@ const HOTEL_TASKS = [
   ['sink', 'Wash your hands'],
   ['lock', 'Lock the front door'],
   ['lobby', 'Ride the elevator down and rest on a couch'],
-  ['deck', 'Go up to the top deck'],
+  ['deck', 'Go up to the sky deck on floor 12'],
   ['street', 'Walk down the front steps to the street'],
   ['night', 'See the city at night'],
 ];
