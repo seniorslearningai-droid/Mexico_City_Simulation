@@ -81,6 +81,12 @@ export function buildAtrium(ctx) {
     const cz = (z0 + z1) / 2;
     return meterUV(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), cx, cy, cz).translate(cx, cy, cz);
   };
+  // The trim pieces meet at the top corners without sharing a front face.
+  const elevatorFrame = (x, y, z) => {
+    push('frame', boxGeo(x - 0.03, y, z - 0.7, x, y + 2.2, z - 0.55));
+    push('frame', boxGeo(x - 0.03, y, z + 0.55, x, y + 2.2, z + 0.7));
+    push('frame', boxGeo(x - 0.03, y + 2.2, z - 0.7, x, y + 2.4, z + 0.7));
+  };
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const M = {
     wall: std({ map: T.plaster(), color: 0xeadfcc, roughness: 0.9 }),
@@ -221,11 +227,9 @@ export function buildAtrium(ctx) {
       push('brass', boxGeo(x - 0.43, y + 0.97, ZR - 0.13, x - 0.33, y + 1.03, ZR - 0.08));
     }
     // Elevator frames and call buttons, elevator 2's doors, the stair door.
-    push('frame', boxGeo(XC - 0.05, y, LIFT_Z - 0.7, XC - 0.02, y + 2.4, LIFT_Z - 0.55));
-    push('frame', boxGeo(XC - 0.05, y, LIFT_Z + 0.55, XC - 0.02, y + 2.4, LIFT_Z + 0.7));
-    push('frame', boxGeo(XC - 0.05, y + 2.2, LIFT_Z - 0.7, XC - 0.02, y + 2.4, LIFT_Z + 0.7));
+    elevatorFrame(XC - 0.02, y, LIFT_Z);
     push('brass', boxGeo(XC - 0.06, y + 1.04, LIFT_Z + 0.74, XC - 0.02, y + 1.16, LIFT_Z + 0.82));
-    push('frame', boxGeo(XC - 0.05, y, LIFT2_Z - 0.7, XC - 0.02, y + 2.4, LIFT2_Z + 0.7));
+    elevatorFrame(XC - 0.02, y, LIFT2_Z);
     push('steel', boxGeo(XC - 0.08, y, LIFT2_Z - 0.55, XC - 0.05, y + 2.2, LIFT2_Z + 0.55));
     push('frame', boxGeo(XC - 0.05, y, STAIRS_Z - 0.65, XC - 0.02, y + 2.3, STAIRS_Z + 0.65));
     push('door', boxGeo(XC - 0.08, y, STAIRS_Z - 0.55, XC - 0.05, y + 2.15, STAIRS_Z + 0.55));
@@ -341,9 +345,7 @@ export function buildAtrium(ctx) {
     push('wall', boxGeo(x1 - 0.02, y, z0, x1, y + H, -0.55)); // east, with elevator 1
     push('wall', boxGeo(x1 - 0.02, y, 0.55, x1, y + H, z1));
     push('wall', boxGeo(x1 - 0.02, y + 2.2, -0.55, x1, y + H, 0.55));
-    push('frame', boxGeo(x1 - 0.05, y, -0.7, x1 - 0.02, y + 2.4, -0.55));
-    push('frame', boxGeo(x1 - 0.05, y, 0.55, x1 - 0.02, y + 2.4, 0.7));
-    push('frame', boxGeo(x1 - 0.05, y + 2.2, -0.7, x1 - 0.02, y + 2.4, 0.7));
+    elevatorFrame(x1 - 0.02, y, 0);
     push('brass', boxGeo(x1 - 0.06, y + 1.04, 0.74, x1 - 0.02, y + 1.16, 0.82));
     // The front: glass on either side of the doors, which stand open.
     const DX0 = -2.05;
@@ -531,12 +533,10 @@ export function buildAtrium(ctx) {
     push('wall', boxGeo(P.x0 - 0.1, y, P.z1, P.x1, y + P.h, P.z1 + 0.1));
     push('wall', boxGeo(P.x1, y, P.z0 - 0.1, P.x1 + 0.1, y + P.h, P.z1 + 0.1));
     push('slab', boxGeo(P.x0 - 0.2, y + P.h, P.z0 - 0.2, P.x1 + 0.2, y + P.h + 0.15, P.z1 + 0.2));
-    push('frame', boxGeo(P.x0 - 0.13, y, LIFT_Z - 0.7, P.x0 - 0.1, y + 2.4, LIFT_Z - 0.55));
-    push('frame', boxGeo(P.x0 - 0.13, y, LIFT_Z + 0.55, P.x0 - 0.1, y + 2.4, LIFT_Z + 0.7));
-    push('frame', boxGeo(P.x0 - 0.13, y + 2.2, LIFT_Z - 0.7, P.x0 - 0.1, y + 2.4, LIFT_Z + 0.7));
+    elevatorFrame(P.x0 - 0.1, y, LIFT_Z);
     push('brass', boxGeo(P.x0 - 0.14, y + 1.04, LIFT_Z + 0.74, P.x0 - 0.1, y + 1.16, LIFT_Z + 0.82));
-    const deckSign = mesh(new THREE.PlaneGeometry(1.6, 0.4), plate('TOP DECK · 13', 512, 128));
-    deckSign.position.set(P.x0 - 0.12, y + 2.6, LIFT_Z);
+    const deckSign = mesh(new THREE.PlaneGeometry(1.6, 0.24), plate('TOP DECK · 13', 640, 96));
+    deckSign.position.set(P.x0 - 0.12, y + 2.76, LIFT_Z);
     deckSign.rotation.y = -Math.PI / 2;
     solid(13, P.x0 - 0.15, P.z0 - 0.15, P.x1 + 0.15, LIFT_Z - 0.55);
     solid(13, P.x0 - 0.15, LIFT_Z + 0.55, P.x1 + 0.15, P.z1 + 0.15);
@@ -571,14 +571,14 @@ export function buildAtrium(ctx) {
       cab.add(o);
       return o;
     };
-    b(0, -0.05, -0.8, 1.6, 0.005, 0.8, M.marble);
+    b(0, -0.05, -0.8, 1.6, 0.02, 0.8, M.marble);
     b(0, 2.4, -0.8, 1.6, 2.45, 0.8, M.white);
     b(0.3, 2.38, -0.5, 1.3, 2.4, 0.5, M.lit);
     b(1.6, 0, -0.85, 1.65, 2.45, 0.85, M.steel);
     b(0, 0, 0.8, 1.6, 2.45, 0.85, M.steel);
     b(0, 0, -0.85, 1.6, 2.45, -0.8, M.steel);
-    b(0.0, 0, -0.85, 0.06, 2.45, -0.55, M.steel);
-    b(0.0, 0, 0.55, 0.06, 2.45, 0.85, M.steel);
+    b(0.0, 0, -0.8, 0.06, 2.45, -0.55, M.steel);
+    b(0.0, 0, 0.55, 0.06, 2.45, 0.8, M.steel);
     b(0.0, 2.2, -0.55, 0.06, 2.45, 0.55, M.steel);
     b(1.5, 0.9, -0.6, 1.55, 0.95, 0.6, M.brass); // handrail
     const light = new THREE.PointLight(0xfff2dc, 4, 4, 1.5);
@@ -644,8 +644,9 @@ export function buildAtrium(ctx) {
   for (let k = 0; k <= TOP_K; k++) {
     const o = cabAt(k);
     const halves = [-1, 1].map((s) => {
-      const d = mesh(new THREE.BoxGeometry(0.04, 2.2, 0.55), M.steel);
-      d.position.set(o.x - 0.07, o.y + 1.1, o.z + s * 0.275);
+      // Keep both sliding doors behind the trim and clear of the cab's front.
+      const d = mesh(new THREE.BoxGeometry(0.012, 2.2, 0.55), M.steel);
+      d.position.set(o.x - 0.01, o.y + 1.1, o.z + s * 0.275);
       return d;
     });
     landings.push({ halves, o, open: 0 });
