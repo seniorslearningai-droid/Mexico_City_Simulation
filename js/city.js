@@ -15,7 +15,7 @@ export const STREET_Y = GROUND + 0.2; // the sidewalk (the avenue's surface)
 // Stairwell and ground-floor corridor cutouts shared with the atrium.
 export const HOTEL_STAIRWELL = { x0: 9.4, x1: 13.45, z0: 15.58, z1: 18.94 };
 export const HOTEL_STAIR_HALL = { x0: -0.7, x1: 0.85, z0: 3.4, turnZ0: 16.5, turnZ1: 18.1 };
-const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
+const HOTEL_ROOF = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT; // floor 12 is the open-air sky deck on top
 const HOTEL_FRONT = -5.15; // facade plane (z)
 const AVE_NEAR = -5; // avenue cross-section starts at the facade...
 const AVE_W = 47; // ...and runs 47 m north

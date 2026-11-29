@@ -113,11 +113,11 @@ floor 12. In the lobby, the passage starts opposite the street doors.
 
 | Floor | What's there |
 | --- | --- |
-| 12 | The **sky deck**, the top floor: warm wooden decking with loungers, palms and flower planters along the railings |
+| 12 | The **sky deck**: the hotel's roof, open to the sky with no ceiling, boarded over edge to edge (the well is covered up here, so there's no U), with loungers facing the avenue, umbrellas, palms and flower planters; the elevator and stairs come up in a little roof house |
 | 7-11 | Galleries round the well; nothing to do but wander, and every door is locked |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |
-| 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising to the sky above |
+| 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising above you to the sky deck |
 | 0 | The **lobby** (about the size of the suite's living and dining room together): a receptionist behind the check-in counter, a couch, and glass front doors onto **wide steps down to street level** on Paseo de la Reforma |
 
 ## Arena México
