@@ -95,10 +95,10 @@ as you settle in and explore the hotel.
 ### The rest of the hotel
 
 The front door really opens (the latch on the inside locks it). Step out
-through the little vestibule and you're on a gallery on the left arm of a
+through the little vestibule and you're on a gallery on the right arm of a
 small **U** that wraps round an open-air well. Walls with room doors run
 along the outside of the U and a glass railing along the inside. There are
-three rooms on each side; yours, 602, is the middle one on the left. Only
+three rooms on each side; yours, 602, is the middle one on the right (1202, right above it, is on the same side). Only
 your room opens: there's a **Suite 602 key card in your backpack**, and
 every other door is locked.
 
