@@ -32,10 +32,11 @@ export const HOTEL_U_TURN = { x: -1.3, z: 14.05 };
 // then west to the bottom of the stairs at x = turnX.
 export const HOTEL_STAIR_HALL = { x0: -0.7, x1: 0.85, z0: 3.4, turnZ0: 10.0, turnZ1: 11.6, turnX: -12.0 };
 const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
-// Room 1202 on floor 12, right above our suite: a pool hall and a room.
-// (y0 is low enough for the pool to sink into the floor.)
-const R1202_Y = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
-export const HOTEL_1202 = { x0: -9.8, x1: 4.6, z0: 0.3, z1: 9.15, y0: R1202_Y - 1.5, y1: R1202_Y + 3.0 };
+// Room 1205 on floor 12, across the well from our suite: a pool hall and a
+// room. Its x and z are in the U's own plan (it's turned with the U, see
+// HOTEL_U_TURN below); y0 is low enough for the pool to sink into the floor.
+const R1205_Y = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
+export const HOTEL_1205 = { x0: -9.8, x1: 4.6, z0: 0.3, z1: 9.15, y0: R1205_Y - 1.5, y1: R1205_Y + 3.0 };
 const HOTEL_FRONT = -5.15; // facade plane (z)
 const AVE_NEAR = -5; // avenue cross-section starts at the facade...
 const AVE_W = 47; // ...and runs 47 m north
@@ -293,7 +294,7 @@ export function buildWorld(scene) {
   //  - our suite (x -10.75 .. 5.15, z to 9.15) on floor 6;
   //  - the lobby on floor 0, right under the living and dining room
   //    (x -3.1 .. 1.0, z -5.15 .. 3.4), with elevator 1's cab beside it;
-  //  - room 1202 on floor 12 (HOTEL_1202), with its pool;
+  //  - room 1205 on floor 12 (HOTEL_1205), with its pool, behind the U;
   //  - the open-air well (x -12 .. 7.4, z 9.15 .. 18.95) from floor 1 up;
   //  - elevator 1's shaft, the spiral stairwell and its lobby corridor.
   const F = HOTEL_FLOOR_HEIGHT;
@@ -314,15 +315,20 @@ export function buildWorld(scene) {
   facadeBox(lobby.x, LOBBY_Y, HOTEL_FRONT, lobbyBack, L1, lobby.z - shaftHalfWidth);
   facadeBox(lobby.x, LOBBY_Y, lobby.z + shaftHalfWidth, lobbyBack, L1, hall.z0);
   facadeBox(-10.75, L1, HOTEL_FRONT, 5.15, -0.26, 9.15);
+  facadeBox(-10.75, 2.95, HOTEL_FRONT, 5.15, HOTEL_ROOF, 9.15);
   {
-    const r = HOTEL_1202;
-    facadeBox(-10.75, 2.95, HOTEL_FRONT, 5.15, r.y0, 9.15);
-    facadeBox(-10.75, r.y1, HOTEL_FRONT, 5.15, HOTEL_ROOF, 9.15);
-    facadeBox(-10.75, r.y0, HOTEL_FRONT, r.x0, r.y1, 9.15);
-    facadeBox(r.x1, r.y0, HOTEL_FRONT, 5.15, r.y1, 9.15);
-    facadeBox(r.x0, r.y0, HOTEL_FRONT, r.x1, r.y1, r.z0);
+    // Behind the U, with the hole for room 1205 (turned into the world).
+    const r = HOTEL_1205;
+    const x0 = 2 * HOTEL_U_TURN.x - r.x1;
+    const x1 = 2 * HOTEL_U_TURN.x - r.x0;
+    const z0 = 2 * HOTEL_U_TURN.z - r.z1; // 18.95, the gallery wall
+    const z1 = 2 * HOTEL_U_TURN.z - r.z0;
+    facadeBox(-26, GROUND, z0, 26, r.y0, 30);
+    facadeBox(-26, r.y1, z0, 26, HOTEL_ROOF, 30);
+    facadeBox(-26, r.y0, z0, x0, r.y1, 30);
+    facadeBox(x1, r.y0, z0, 26, r.y1, 30);
+    facadeBox(x0, r.y0, z1, x1, r.y1, 30);
   }
-  facadeBox(-26, GROUND, 18.95, 26, HOTEL_ROOF, 30);
   {
     // The well, the elevator shaft and the stairwell, turned with the U.
     const ux = (x) => 2 * HOTEL_U_TURN.x - x;

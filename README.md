@@ -98,7 +98,7 @@ The front door really opens (the latch on the inside locks it). Step out
 through the little vestibule and you're on a gallery on the right arm of a
 small **U** that wraps round an open-air well. Walls with room doors run
 along the outside of the U and a glass railing along the inside. There are
-three rooms on each side; yours, 602, is the middle one on the right (1202, right above it, is on the same side). Only
+three rooms on each side; yours, 602, is the middle one on the right. Only
 your room opens: there's a **Suite 602 key card in your backpack**, and
 every other door is locked.
 
@@ -114,7 +114,7 @@ the street doors.
 
 | Floor | What's there |
 | --- | --- |
-| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) — except room 1202: tap its electronic lock to open the door, with a heated pool on the left inside and an empty room on the right |
+| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) — except room 1205, across the well from 602's side: tap its electronic lock to open the door, with a heated pool on the left inside and an empty room on the right |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |
 | 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising to the sky above |
