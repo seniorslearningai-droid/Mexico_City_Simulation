@@ -36,7 +36,7 @@ const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
 // room. Its x and z are in the U's own plan (it's turned with the U, see
 // HOTEL_U_TURN below); y0 is low enough for the pool to sink into the floor.
 const R1205_Y = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
-export const HOTEL_1205 = { x0: -9.8, x1: 4.6, z0: 0.3, z1: 9.15, y0: R1205_Y - 1.5, y1: R1205_Y + 3.0 };
+export const HOTEL_1205 = { x0: -9.8, x1: 9.0, z0: 0.3, z1: 9.15, y0: R1205_Y - 1.5, y1: R1205_Y + 3.0 };
 const HOTEL_FRONT = -5.15; // facade plane (z)
 const AVE_NEAR = -5; // avenue cross-section starts at the facade...
 const AVE_W = 47; // ...and runs 47 m north

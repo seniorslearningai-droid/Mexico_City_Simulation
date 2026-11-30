@@ -4,7 +4,8 @@
 // Floors 0-12 (the suite is on 6, at y = 0); the roof is above 12:
 //   7-12 galleries with locked doors (12 is the top floor), except 1205:
 //       it has an electronic lock that opens, and inside it a pool on the
-//       left and an (empty, for now) room on the right
+//       left and a lounge on the right (kitchen, bathroom, two couches, two
+//       tables with chairs, and a pool table)
 //   6   your floor: the vestibule to Suite 602
 //   2-5 galleries with locked doors
 //   1   the bottom of the well: a courtyard with couches, a fountain, palms
@@ -488,11 +489,11 @@ export function buildAtrium(ctx) {
     push('frame', boxGeo(R_FX1 - W - 0.03, y + 2.15, RD0 - 0.1, R_FX1 + W + 0.03, y + 2.25, RD1 + 0.1));
     push('sconce', boxGeo(-1.22, y + 1.9, R_FZ + W, -0.98, y + 2.15, R_FZ + W + 0.07));
     // Ceiling lights.
-    for (const [lx, lz] of [[-6.1, 2.4], [-6.1, 6.4], [-1.1, 7.3], [2.3, 2.6], [2.3, 6.6]]) {
+    for (const [lx, lz] of [[-6.1, 2.4], [-6.1, 6.4], [-1.1, 7.3], [2.2, 2.4], [2.2, 6.0], [7.7, 6.7], [6.0, 7.9], [7.3, 2.2]]) {
       push('lit', boxGeo(lx - 0.3, y + H - 0.02, lz - 0.3, lx + 0.3, y + H, lz + 0.3));
     }
-    for (const [lx, lz] of [[-6.1, 4.4], [2.3, 4.7]]) {
-      const l = new THREE.PointLight(0xfff0dc, 9, 11, 1.4);
+    for (const [lx, lz, i, d] of [[-6.1, 4.4, 9, 11], [4.4, 5.4, 13, 14], [7.2, 1.9, 4, 5]]) {
+      const l = new THREE.PointLight(0xfff0dc, i, d, 1.4);
       l.position.set(lx, y + H - 0.4, lz);
       ug.add(l);
     }
@@ -628,7 +629,7 @@ export function buildAtrium(ctx) {
   }
 
   // ======================= floor 1: the courtyard =======================
-  const seat = (g, x, y, z, yaw, msg) => {
+  const seat = (g, x, y, z, yaw, msg, task = 'lobby', label = 'Rest on the couch') => {
     if (inU) {
       x = uX(x);
       z = uZ(z);
@@ -636,15 +637,15 @@ export function buildAtrium(ctx) {
     }
     const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     interact(g, {
-      label: (h) => (h.distance < 3 ? 'Rest on the couch' : null),
+      label: (h) => (h.distance < 3 ? label : null),
       act: () => {
         ctx.sit({ eye: new THREE.Vector3(x + fwd.x * 0.1, y + 1.05, z + fwd.z * 0.1), yaw: Math.atan2(-fwd.x, -fwd.z), pitch: msg ? 0.25 : 0, calm: true });
-        ctx.complete('lobby');
+        if (task) ctx.complete(task);
         if (msg) ctx.toast(msg, 4800);
       },
     });
   };
-  function sofa(x, y, z, yaw, mat, key, msg) {
+  function sofa(x, y, z, yaw, mat, key, msg, task = 'lobby') {
     const g = new THREE.Group();
     const b = (w, h, d, bx, by, bz, m = mat) => {
       const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -658,7 +659,7 @@ export function buildAtrium(ctx) {
     b(2.0, 0.06, 0.85, 0, 0.03, 0, M.dark);
     g.rotation.y = yaw;
     add(g, x, y, z);
-    seat(g, x, y, z, yaw, msg);
+    seat(g, x, y, z, yaw, msg, task);
     const c = Math.abs(Math.sin(yaw)) > 0.5;
     solid(key, x - (c ? 0.45 : 1.0), z - (c ? 1.0 : 0.45), x + (c ? 0.45 : 1.0), z + (c ? 1.0 : 0.45));
     return g;
@@ -694,6 +695,243 @@ export function buildAtrium(ctx) {
       solid(1, cx - 0.62, fz - 0.37, cx + 0.62, fz + 0.37);
     }
     for (const [px, pz] of [[-9.1, 12.2], [-9.1, 15.9], [5.9, 12.2], [5.9, 15.9]]) palm(px, y, pz, 1);
+  }
+
+  // ======================= room 1205: the lounge =======================
+  // (In the U's plan, like the rest of 1205.) A kitchen along the gallery
+  // wall, a bathroom in the far corner, and between them two couches, two
+  // tables with chairs and a pool table.
+  {
+    const y = levelY(R_K);
+    const R = HOTEL_1205;
+    const H = 2.85;
+    const XE = R.x1; // the east wall
+    M.felt = std({ color: 0x1f6a3a, roughness: 0.95 });
+    M.ceramic = std({ color: 0xffffff, roughness: 0.2 });
+    M.mirror = std({ color: 0xdfe8ee, metalness: 1, roughness: 0.05 });
+
+    // --- the kitchen, along the gallery wall ---
+    const KZ = 8.5; // the front of the counters
+    push('steel', boxGeo(3.9, y, KZ - 0.05, 4.58, y + 1.95, ZL - 0.02)); // the fridge
+    push('dark', boxGeo(4.42, y + 0.95, KZ - 0.1, 4.47, y + 1.65, KZ - 0.05));
+    push('dark', boxGeo(3.9, y + 1.3, KZ - 0.06, 4.58, y + 1.31, KZ - 0.05));
+    push('wood', boxGeo(4.6, y, KZ, XE - 0.02, y + 0.86, ZL - 0.02)); // cupboards
+    push('marble', boxGeo(4.6, y + 0.86, KZ - 0.05, XE - 0.02, y + 0.92, ZL - 0.02)); // the counter
+    for (let x = 5.2; x < XE - 0.1; x += 0.6) push('dark', boxGeo(x - 0.005, y + 0.08, KZ - 0.006, x + 0.005, y + 0.8, KZ));
+    push('tile', boxGeo(4.6, y + 0.92, ZL - 0.03, XE - 0.02, y + 1.55, ZL - 0.02)); // backsplash
+    push('steel', boxGeo(5.6, y + 0.92, KZ + 0.1, 6.4, y + 0.926, KZ + 0.5)); // the sink
+    push('steel', boxGeo(5.97, y + 0.92, KZ + 0.5, 6.03, y + 1.25, KZ + 0.56));
+    push('steel', boxGeo(5.97, y + 1.21, KZ + 0.3, 6.03, y + 1.25, KZ + 0.56));
+    push('dark', boxGeo(7.2, y + 0.92, KZ + 0.04, 7.9, y + 0.93, ZL - 0.06)); // the stove
+    for (const bx of [7.38, 7.72]) {
+      for (const bz of [KZ + 0.2, KZ + 0.45]) {
+        const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 6, 20), M.steel), bx, y + 0.935, bz);
+        ring.rotation.x = -Math.PI / 2;
+      }
+    }
+    push('steel', boxGeo(7.15, y + 1.75, KZ + 0.15, 7.95, y + 1.95, ZL - 0.02)); // the hood
+    push('steel', boxGeo(7.4, y + 1.95, KZ + 0.4, 7.7, y + H, ZL - 0.02));
+    push('wood', boxGeo(4.6, y + 1.55, KZ + 0.3, 7.15, y + 2.25, ZL - 0.02)); // wall cupboards
+    push('wood', boxGeo(7.95, y + 1.55, KZ + 0.3, XE - 0.02, y + 2.25, ZL - 0.02));
+    const fridge = hidden();
+    fridge.scale.set(0.68, 1.9, 0.1);
+    fridge.position.set(4.24, y + 0.97, KZ - 0.06);
+    interact(fridge, {
+      label: (h) => (h.distance < 2.5 ? 'Open the fridge' : null),
+      act: () => {
+        ctx.sound.click && ctx.sound.click();
+        ctx.toast('Inside: jarritos, a jug of agua de jamaica, limes, salsa verde and a stack of tortillas.', 4200);
+      },
+    });
+    solid(R_K, 3.85, KZ - 0.12, XE, ZL);
+
+    // --- the bathroom, in the far corner ---
+    const BX = 5.6; // its west wall
+    const BZ = 3.3; // its north wall
+    const BD0 = 6.2; // its doorway
+    const BD1 = 7.0;
+    push('wall', boxGeo(BX - 0.05, y, R.z0, BX + 0.05, y + H, BZ + 0.05));
+    push('wall', boxGeo(BX + 0.05, y, BZ - 0.05, BD0, y + H, BZ + 0.05));
+    push('wall', boxGeo(BD1, y, BZ - 0.05, XE, y + H, BZ + 0.05));
+    push('wall', boxGeo(BD0, y + 2.1, BZ - 0.05, BD1, y + H, BZ + 0.05));
+    push('frame', boxGeo(BD0 - 0.08, y, BZ + 0.05, BD0, y + 2.18, BZ + 0.08));
+    push('frame', boxGeo(BD1, y, BZ + 0.05, BD1 + 0.08, y + 2.18, BZ + 0.08));
+    push('frame', boxGeo(BD0, y + 2.1, BZ + 0.05, BD1, y + 2.18, BZ + 0.08));
+    push('door', boxGeo(BD1 - 0.06, y, BZ - 0.85, BD1 - 0.02, y + 2.08, BZ - 0.05)); // standing open
+    push('marble', boxGeo(BX + 0.05, y, R.z0 + 0.02, XE - 0.02, y + 0.006, BZ - 0.05));
+    push('tile', boxGeo(XE - 0.03, y, R.z0 + 0.02, XE - 0.02, y + 1.2, BZ - 0.05));
+    push('tile', boxGeo(BX + 0.05, y, R.z0 + 0.02, XE - 0.03, y + 1.2, R.z0 + 0.03));
+    // A walk-in shower in the corner.
+    push('ceramic', boxGeo(7.7, y, R.z0 + 0.03, XE - 0.03, y + 0.06, 1.6));
+    push('glass', boxGeo(7.68, y + 0.06, R.z0 + 0.03, 7.7, y + 2.0, 1.0));
+    push('glass', boxGeo(7.7, y + 0.06, 1.58, XE - 0.03, y + 2.0, 1.6));
+    push('steel', boxGeo(XE - 0.07, y + 1.0, 0.9, XE - 0.03, y + 2.05, 0.94));
+    push('steel', boxGeo(XE - 0.3, y + 2.01, 0.9, XE - 0.03, y + 2.05, 0.94));
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), M.steel), XE - 0.3, y + 1.99, 0.92);
+    const shower = hidden();
+    shower.scale.set(1.2, 2.0, 1.2);
+    shower.position.set(8.35, y + 1.0, 0.95);
+    interact(shower, {
+      label: (h) => (h.distance < 2.5 ? 'Turn on the shower' : null),
+      act: () => {
+        ctx.sound.whoosh && ctx.sound.whoosh();
+        ctx.toast('Hot water rains down from the big shower head. Ahh. (You turn it off again.)', 3600);
+      },
+    });
+    // The toilet against the east wall, facing the room.
+    const toilet = new THREE.Group();
+    {
+      const p = (geo, px, py, pz) => add(new THREE.Mesh(geo, M.ceramic), px, py, pz, toilet);
+      p(new THREE.CylinderGeometry(0.2, 0.16, 0.4, 18), 0, 0.2, 0);
+      p(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 18), 0, 0.42, 0);
+      p(new THREE.BoxGeometry(0.2, 0.42, 0.44), 0.24, 0.62, 0);
+    }
+    add(toilet, XE - 0.36, y, 2.55);
+    interact(toilet, {
+      label: (h) => (h.distance < 2.5 ? 'Flush the toilet' : null),
+      act: () => {
+        ctx.sound.whoosh && ctx.sound.whoosh();
+        ctx.toast('Whoooosh!', 1800);
+      },
+    });
+    // A vanity with a basin and a mirror on the west wall.
+    push('wood', boxGeo(BX + 0.05, y, 1.0, BX + 0.6, y + 0.82, 2.0));
+    push('ceramic', boxGeo(BX + 0.05, y + 0.82, 0.98, BX + 0.62, y + 0.86, 2.02));
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.12, 20), M.ceramic), BX + 0.35, y + 0.92, 1.5);
+    push('steel', boxGeo(BX + 0.07, y + 0.86, 1.47, BX + 0.11, y + 1.12, 1.53));
+    push('steel', boxGeo(BX + 0.07, y + 1.08, 1.47, BX + 0.22, y + 1.12, 1.53));
+    push('mirror', boxGeo(BX + 0.05, y + 1.2, 1.05, BX + 0.065, y + 2.0, 1.95));
+    // Its colliders.
+    solid(R_K, BX - 0.08, R.z0, BX + 0.08, BZ + 0.08);
+    solid(R_K, BX, BZ - 0.08, BD0, BZ + 0.08);
+    solid(R_K, BD1, BZ - 0.08, XE, BZ + 0.08);
+    solid(R_K, BD1 - 0.1, BZ - 0.88, BD1, BZ - 0.05);
+    solid(R_K, 7.64, R.z0, 7.74, 1.0);
+    solid(R_K, 7.7, 1.54, XE, 1.66);
+    solid(R_K, XE - 0.62, 2.3, XE, 2.8);
+    solid(R_K, BX, 0.98, BX + 0.64, 2.02);
+
+    // --- the lounge: two couches round a coffee table ---
+    const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), std({ map: T.rug(), roughness: 1 })), 1.75, y + 0.008, 2.35);
+    rug.rotation.x = -Math.PI / 2;
+    sofa(1.8, y, 0.8, 0, M.sofa, R_K, null, null);
+    sofa(0.53, y, 2.95, Math.PI / 2, M.sofa2, R_K, null, null);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.6), M.wood), 1.9, y + 0.4, 2.4);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.37, 0.5), M.dark), 1.9, y + 0.185, 2.4);
+    solid(R_K, 1.38, 2.08, 2.42, 2.72);
+
+    // --- two tables with chairs ---
+    function chair(x, z, yaw) {
+      const g = new THREE.Group();
+      const b = (w, h, d, bx, by, bz, m) => {
+        const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+        o.position.set(bx, by, bz);
+        g.add(o);
+      };
+      b(0.44, 0.05, 0.44, 0, 0.45, 0, M.wood);
+      b(0.44, 0.48, 0.04, 0, 0.72, -0.2, M.wood);
+      for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) b(0.04, 0.45, 0.04, lx, 0.225, lz, M.dark);
+      b(0.4, 0.04, 0.4, 0, 0.49, 0.01, M.sofa);
+      g.rotation.y = yaw;
+      add(g, x, y, z);
+      seat(g, x, y, z, yaw, null, null, 'Sit at the table');
+      round(R_K, x, z, 0.24);
+    }
+    for (const [cx, cz] of [[2.2, 6.0], [7.7, 6.7]]) {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.9), M.wood), cx, y + 0.74, cz);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 10), M.dark), cx, y + 0.36, cz);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 20), M.dark), cx, y + 0.015, cz);
+      solid(R_K, cx - 0.47, cz - 0.47, cx + 0.47, cz + 0.47);
+      chair(cx - 0.68, cz, Math.PI / 2);
+      chair(cx + 0.68, cz, -Math.PI / 2);
+      chair(cx, cz - 0.68, 0);
+      chair(cx, cz + 0.68, Math.PI);
+    }
+
+    // --- the pool table ---
+    const PX = 5.0;
+    const PZ = 5.3;
+    const FW = 1.12; // half the felt's length and width
+    const FD = 0.56;
+    push('wood', boxGeo(PX - 1.27, y + 0.62, PZ - 0.71, PX + 1.27, y + 0.78, PZ + 0.71));
+    push('felt', boxGeo(PX - FW, y + 0.78, PZ - FD, PX + FW, y + 0.8, PZ + FD));
+    push('wood', boxGeo(PX - 1.27, y + 0.78, PZ - 0.71, PX + 1.27, y + 0.85, PZ - FD));
+    push('wood', boxGeo(PX - 1.27, y + 0.78, PZ + FD, PX + 1.27, y + 0.85, PZ + 0.71));
+    push('wood', boxGeo(PX - 1.27, y + 0.78, PZ - FD, PX - FW, y + 0.85, PZ + FD));
+    push('wood', boxGeo(PX + FW, y + 0.78, PZ - FD, PX + 1.27, y + 0.85, PZ + FD));
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) push('wood', boxGeo(PX + sx * 1.05 - 0.08, y, PZ + sz * 0.5 - 0.08, PX + sx * 1.05 + 0.08, y + 0.62, PZ + sz * 0.5 + 0.08));
+    }
+    const pocketGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.012, 16);
+    for (const [ox, oz] of [[-FW, -FD], [0, -FD], [FW, -FD], [-FW, FD], [0, FD], [FW, FD]]) {
+      add(new THREE.Mesh(pocketGeo, M.dark), PX + ox * 0.98, y + 0.806, PZ + oz * 0.97);
+    }
+    // A cue lying along the far rail, and a lamp hanging over the table.
+    const cue = add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.016, 1.45, 8), M.wood), PX, y + 0.87, PZ + 0.635);
+    cue.rotation.z = Math.PI / 2;
+    push('dark', boxGeo(PX - 0.75, y + 1.95, PZ - 0.18, PX + 0.75, y + 2.1, PZ + 0.18));
+    push('lit', boxGeo(PX - 0.7, y + 1.94, PZ - 0.14, PX + 0.7, y + 1.95, PZ + 0.14));
+    for (const sx of [-0.6, 0.6]) push('dark', boxGeo(PX + sx - 0.005, y + 2.1, PZ - 0.005, PX + sx + 0.005, y + H, PZ + 0.005));
+    // The balls, racked; play a shot and they scatter (and maybe one drops).
+    const BR = 0.0285;
+    const COLORS = [0xffffff, 0xf2c814, 0x1f4fb8, 0xd0281e, 0x5a2a8a, 0xf07a18, 0x1f7a3a, 0x7a1f24, 0x111111,
+      0xf2c814, 0x1f4fb8, 0xd0281e, 0x5a2a8a, 0xf07a18, 0x1f7a3a, 0x7a1f24];
+    const ballGeo = new THREE.SphereGeometry(BR, 14, 10);
+    const balls = COLORS.map((c) => add(new THREE.Mesh(ballGeo, std({ color: c, roughness: 0.15 })), PX, y + 0.8 + BR, PZ));
+    const rack = () => {
+      balls[0].position.set(PX - 0.6, y + 0.8 + BR, PZ);
+      balls[0].visible = true;
+      let n = 1;
+      for (let row = 0; row < 5; row++) {
+        for (let j = 0; j <= row; j++) {
+          const b = balls[[1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15][n - 1]];
+          b.position.set(PX + 0.5 + row * BR * 1.74, y + 0.8 + BR, PZ + (j - row / 2) * BR * 2.02);
+          b.visible = true;
+          n++;
+        }
+      }
+    };
+    rack();
+    let racked = true;
+    const table = hidden();
+    table.scale.set(2.54, 0.3, 1.42);
+    table.position.set(PX, y + 0.72, PZ);
+    interact(table, {
+      label: (h) => (h.distance < 3 ? (racked ? 'Break!' : 'Rack the balls') : null),
+      act: () => {
+        ctx.sound.click && ctx.sound.click();
+        if (!racked) {
+          rack();
+          racked = true;
+          ctx.toast('You rack the balls up again.', 2200);
+          return;
+        }
+        racked = false;
+        const spots = [];
+        for (const b of balls) {
+          let x;
+          let z;
+          for (let tries = 0; tries < 30; tries++) {
+            x = PX + (Math.random() * 2 - 1) * (FW - BR - 0.04);
+            z = PZ + (Math.random() * 2 - 1) * (FD - BR - 0.04);
+            if (spots.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > BR * 2.4)) break;
+          }
+          spots.push([x, z]);
+          b.position.set(x, y + 0.8 + BR, z);
+        }
+        const sunk = Math.floor(Math.random() * 3);
+        const names = [];
+        for (let i = 0; i < sunk; i++) {
+          const k = 1 + Math.floor(Math.random() * 15);
+          if (balls[k].visible && k !== 8) {
+            balls[k].visible = false;
+            names.push(k);
+          }
+        }
+        ctx.toast(names.length ? `Crack! The balls scatter — and the ${names.join(' and the ')} ${names.length > 1 ? 'drop' : 'drops'} into a pocket!` : 'Crack! The balls scatter across the felt. Nothing drops this time.', 4000);
+      },
+    });
+    solid(R_K, PX - 1.3, PZ - 0.74, PX + 1.3, PZ + 0.74);
   }
 
   inU = false;
