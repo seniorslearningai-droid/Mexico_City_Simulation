@@ -11,20 +11,25 @@
 //   0   the lobby (under the living and dining room): reception, a couch,
 //       and the front doors with wide steps down to Paseo de la Reforma
 //
-// Each gallery floor is a U round the well (seen from above):
+// Each gallery floor is a U round the well. It's laid out below in its own
+// plan, then turned half a turn about HOTEL_U_TURN (x -1.3, z 14.05), so in the
+// world the elevators and stairs are at the west end and your rooms (602 and
+// 1202, the middle door of the right gallery) open off its south side, right
+// in front of the suite. The lobby, the suite, its vestibule and 1202 inside
+// are built straight in world coordinates.
 //
-//   z=9.15  ┌─k01───[k02]───k03──┬────┐
+//   z=9.15  ┌─k06─────k05────k04──┬────┐
 //           │ left gallery        │ L  │  L = elevator 1 (you can ride it)
 //   z=11.55 ├──── railing ─────┐  │ L2 │  L2 = elevator 2 (out of service)
 //           │   open well      │  │ S  │  S = the stairs
 //   z=16.55 ├──── railing ─────┘  │    │
 //           │ right gallery       │    │
-//   z=18.95 └─k06─────k05────k04──┴────┘
+//   z=18.95 └─k01───[k02]───k03──┴────┘
 //         x=-10                 7  9.4
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meterUV } from './room.js';
-import { STREET_Y, HOTEL_ELEVATOR, HOTEL_STAIRWELL, HOTEL_STAIR_HALL, HOTEL_1202 } from './city.js';
+import { STREET_Y, HOTEL_ELEVATOR, HOTEL_STAIRWELL, HOTEL_STAIR_HALL, HOTEL_1202, HOTEL_U_TURN } from './city.js';
 import * as T from './textures.js';
 
 const FH = 3.15; // floor-to-floor height
@@ -68,16 +73,23 @@ const STAIR_Z1 = LB.z0 - STEP_RUN * STEPS; // bottom of the front steps
 // Door centres along each gallery.
 const LEFT_X = [-7.0, -1.1, 4.0];
 const RIGHT_X = [4.0, -1.5, -7.0];
-// Room 1202 (the middle door on the left of floor 12).
+// From the U's own plan to the world, and back (the same either way).
+const uX = (x) => 2 * HOTEL_U_TURN.x - x;
+const uZ = (z) => 2 * HOTEL_U_TURN.z - z;
+const OUR_X = RIGHT_X[1]; // 602 and 1202, in the U's plan
+// Room 1202 (in the world: right above the suite, like 602 below it).
 const R_K = 12;
-const R_DX = LEFT_X[1]; // its door's centre
+const R_DX = uX(OUR_X); // its door's centre, -1.1
+const WZ = uZ(ZR); // the wall the suite and 1202 open off, 9.15
 const R_FX0 = -2.2; // the entry hall between the pool (west) and the room (east)
 const R_FX1 = 0.0;
 const R_FZ = 5.5; // the end of the entry hall
 const POOL = { x0: -8.6, x1: -3.6, z0: 1.4, z1: 7.4 };
 
-// Where elevator 1's cab stands on each floor (its door threshold, facing -x).
-const cabAt = (k) => (k === 0 ? new THREE.Vector3(LB.x1, L0, HOTEL_ELEVATOR.lobby.z) : new THREE.Vector3(XC, levelY(k), LIFT_Z));
+// Where elevator 1's cab stands on each floor, in the world (its door
+// threshold). In the lobby it faces -x; on the galleries, turned with the U, +x.
+const cabAt = (k) => (k === 0 ? new THREE.Vector3(LB.x1, L0, HOTEL_ELEVATOR.lobby.z) : new THREE.Vector3(uX(XC), levelY(k), uZ(LIFT_Z)));
+const cabSign = (k) => (k === 0 ? 1 : -1);
 const floorName = (k) => (k === 0 ? 'Lobby' : k === 1 ? 'Courtyard' : `Floor ${k}`);
 
 export function buildAtrium(ctx) {
@@ -87,8 +99,18 @@ export function buildAtrium(ctx) {
   let stairProgress = null;
   const keyed = []; // [levelKey, collider]
   const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K || k === R_K ? k : 'gal');
+  // Everything built while inU is set goes in the U's plan and is turned.
+  const ug = new THREE.Group();
+  ug.rotation.y = Math.PI;
+  ug.position.set(2 * HOTEL_U_TURN.x, 0, 2 * HOTEL_U_TURN.z);
+  group.add(ug);
+  let inU = false;
   const geos = {};
-  const push = (key, geo) => (geos[key] || (geos[key] = [])).push(geo);
+  const ugeos = {};
+  const push = (key, geo) => {
+    const g = inU ? ugeos : geos;
+    (g[key] || (g[key] = [])).push(geo);
+  };
   const boxGeo = (x0, y0, z0, x1, y1, z1) => {
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
@@ -128,22 +150,22 @@ export function buildAtrium(ctx) {
   const mesh = (geo, mat) => {
     const m = new THREE.Mesh(geo, mat);
     m.userData.noShadow = true;
-    group.add(m);
+    (inU ? ug : group).add(m);
     return m;
   };
-  const add = (o, x = 0, y = 0, z = 0, parent = group) => {
+  const add = (o, x = 0, y = 0, z = 0, parent = inU ? ug : group) => {
     o.position.set(x, y, z);
     parent.add(o);
     o.traverse((c) => (c.userData.noShadow = true));
     return o;
   };
   const solid = (key, x0, z0, x1, z1) => {
-    const c = { x0, z0, x1, z1, off: true };
+    const c = inU ? { x0: uX(x1), z0: uZ(z1), x1: uX(x0), z1: uZ(z0), off: true } : { x0, z0, x1, z1, off: true };
     keyed.push([key, c]);
     return c;
   };
   const round = (key, x, z, r) => {
-    const c = { x, z, r, off: true };
+    const c = inU ? { x: uX(x), z: uZ(z), r, off: true } : { x, z, r, off: true };
     keyed.push([key, c]);
     return c;
   };
@@ -181,7 +203,7 @@ export function buildAtrium(ctx) {
   const hidden = () => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
     m.visible = false;
-    group.add(m);
+    (inU ? ug : group).add(m);
     return m;
   };
 
@@ -190,17 +212,21 @@ export function buildAtrium(ctx) {
   const WB = L1 - 0.3;
   const portalZ0 = STAIR_CENTER_Z - STAIR_PORTAL;
   const portalZ1 = STAIR_CENTER_Z + STAIR_PORTAL;
-  push('wall', boxGeo(X0, WB, ZL, XC, 0, ZL + 0.02));
-  push('wall', boxGeo(X0, 0, ZL, -3.0, 2.85, ZL + 0.02));
-  push('wall', boxGeo(0.5, 0, ZL, XC, 2.85, ZL + 0.02));
+  // The vestibule's opening on floor 6 (x -3.0 .. 0.5 in the world).
+  const VX0 = uX(0.5);
+  const VX1 = uX(-3.0);
+  inU = true;
+  push('wall', boxGeo(X0, WB, ZL, XC, ROOF, ZL + 0.02));
+  push('wall', boxGeo(X0, WB, ZR - 0.02, XC, 0, ZR));
+  push('wall', boxGeo(X0, 0, ZR - 0.02, VX0, 2.85, ZR));
+  push('wall', boxGeo(VX1, 0, ZR - 0.02, XC, 2.85, ZR));
   {
     const y = levelY(R_K);
-    push('wall', boxGeo(X0, 2.85, ZL, XC, y, ZL + 0.02));
-    push('wall', boxGeo(X0, y, ZL, R_DX - 0.5, ROOF, ZL + 0.02));
-    push('wall', boxGeo(R_DX + 0.5, y, ZL, XC, ROOF, ZL + 0.02));
-    push('wall', boxGeo(R_DX - 0.5, y + 2.15, ZL, R_DX + 0.5, ROOF, ZL + 0.02));
+    push('wall', boxGeo(X0, 2.85, ZR - 0.02, XC, y, ZR));
+    push('wall', boxGeo(X0, y, ZR - 0.02, OUR_X - 0.5, ROOF, ZR));
+    push('wall', boxGeo(OUR_X + 0.5, y, ZR - 0.02, XC, ROOF, ZR));
+    push('wall', boxGeo(OUR_X - 0.5, y + 2.15, ZR - 0.02, OUR_X + 0.5, ROOF, ZR));
   }
-  push('wall', boxGeo(X0, WB, ZR - 0.02, XC, ROOF, ZR));
   push('wall', boxGeo(X0, WB, ZL, X0 + 0.02, ROOF, ZR));
   push('wall', boxGeo(XC - 0.02, WB, ZL, XC, ROOF, LIFT_Z - 0.55));
   push('wall', boxGeo(XC - 0.02, WB, LIFT_Z + 0.55, XC, ROOF, portalZ0));
@@ -239,13 +265,12 @@ export function buildAtrium(ctx) {
     }
     // Room doors (your own, on floor 6, is in its vestibule instead).
     for (const x of LEFT_X) {
-      if (k === OUR_K && x === -1.1) continue;
-      if (k === R_K && x === R_DX) continue; // 1202 has a door that opens
       push('frame', boxGeo(x - 0.6, y, ZL + 0.02, x + 0.6, y + 2.3, ZL + 0.05));
       push('door', boxGeo(x - 0.5, y, ZL + 0.05, x + 0.5, y + 2.15, ZL + 0.08));
       push('brass', boxGeo(x + 0.33, y + 0.97, ZL + 0.08, x + 0.43, y + 1.03, ZL + 0.13));
     }
     for (const x of RIGHT_X) {
+      if ((k === OUR_K || k === R_K) && x === OUR_X) continue; // 602 and 1202 have their own
       push('frame', boxGeo(x - 0.6, y, ZR - 0.05, x + 0.6, y + 2.3, ZR - 0.02));
       push('door', boxGeo(x - 0.5, y, ZR - 0.08, x + 0.5, y + 2.15, ZR - 0.05));
       push('brass', boxGeo(x - 0.43, y + 0.97, ZR - 0.13, x - 0.33, y + 1.03, ZR - 0.08));
@@ -351,6 +376,8 @@ export function buildAtrium(ctx) {
       });
     }
   }
+
+  inU = false;
 
   // ======================= floor 6: your vestibule =======================
   {
@@ -572,15 +599,16 @@ export function buildAtrium(ctx) {
   const r1202Leaf = { x0: R_DX - 0.62, x1: R_DX - 0.42, z0: ZL - 1.05, z1: ZL - 0.05, off: true };
 
   // ======================= colliders for the gallery floors =======================
+  inU = true;
   for (const key of ['gal', 6, 1, R_K]) {
+    solid(key, X0, 9.0, XC, ZL + 0.08);
     if (key === 6) {
-      solid(6, X0, 9.0, -3.0, ZL + 0.08);
-      solid(6, 0.5, 9.0, XC, ZL + 0.08);
+      solid(6, X0, ZR - 0.08, VX0, ZR + 0.15);
+      solid(6, VX1, ZR - 0.08, XC, ZR + 0.15);
     } else if (key === R_K) {
-      solid(R_K, X0, 9.0, R_DX - 0.5, ZL + 0.08);
-      solid(R_K, R_DX + 0.5, 9.0, XC, ZL + 0.08);
-    } else solid(key, X0, 9.0, XC, ZL + 0.08);
-    solid(key, X0, ZR - 0.08, XC, ZR + 0.2);
+      solid(R_K, X0, ZR - 0.08, OUR_X - 0.5, ZR + 0.15);
+      solid(R_K, OUR_X + 0.5, ZR - 0.08, XC, ZR + 0.15);
+    } else solid(key, X0, ZR - 0.08, XC, ZR + 0.2);
     solid(key, XC - 0.1, ZL, XC + 0.3, LIFT_Z - 0.55);
     solid(key, XC - 0.1, LIFT_Z + 0.55, XC + 0.3, portalZ0);
     solid(key, XC - 0.1, portalZ1, XC + 0.3, ZR);
@@ -594,6 +622,11 @@ export function buildAtrium(ctx) {
 
   // ======================= floor 1: the courtyard =======================
   const seat = (g, x, y, z, yaw, msg) => {
+    if (inU) {
+      x = uX(x);
+      z = uZ(z);
+      yaw += Math.PI;
+    }
     const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     interact(g, {
       label: (h) => (h.distance < 3 ? 'Rest on the couch' : null),
@@ -655,6 +688,8 @@ export function buildAtrium(ctx) {
     }
     for (const [px, pz] of [[-9.1, 12.2], [-9.1, 15.9], [5.9, 12.2], [5.9, 15.9]]) palm(px, y, pz, 1);
   }
+
+  inU = false;
 
   // ======================= floor 0: the lobby =======================
   {
@@ -747,30 +782,34 @@ export function buildAtrium(ctx) {
     solid(0, x0, z0 - 0.05, DX0, z0 + 0.08);
     solid(0, DX1, z0 - 0.05, x1, z0 + 0.08);
 
-    // The passage turns under the courtyard and joins the bottom stair landing.
+    // The passage runs under the gallery, then turns west to the bottom stair
+    // landing.
+    const TX = hall.turnX; // the stairs' doorway
+    const pz0 = uZ(portalZ1);
+    const pz1 = uZ(portalZ0);
     for (const [ax, az, bx, bz] of [
       [hall.x0, hall.z0, hall.x1, hall.turnZ1],
-      [hall.x1, hall.turnZ0, XC, hall.turnZ1],
+      [TX, hall.turnZ0, hall.x0, hall.turnZ1],
     ]) {
       push('marble', boxGeo(ax, y - 0.1, az, bx, y + 0.005, bz));
       push('white', boxGeo(ax, y + H - 0.04, az, bx, y + H, bz));
     }
     for (const [ax, az, bx, bz] of [
-      [hall.x0, hall.z0, hall.x0 + 0.04, hall.turnZ1],
-      [hall.x1 - 0.04, hall.z0, hall.x1, hall.turnZ0 + 0.04],
-      [hall.x1, hall.turnZ0, XC, hall.turnZ0 + 0.04],
-      [hall.x0, hall.turnZ1 - 0.04, XC, hall.turnZ1],
-      [XC - 0.08, hall.turnZ0, XC, portalZ0],
-      [XC - 0.08, portalZ1, XC, hall.turnZ1],
+      [hall.x1 - 0.04, hall.z0, hall.x1, hall.turnZ1],
+      [hall.x0, hall.z0, hall.x0 + 0.04, hall.turnZ0 + 0.04],
+      [TX, hall.turnZ0, hall.x0, hall.turnZ0 + 0.04],
+      [TX, hall.turnZ1 - 0.04, hall.x1, hall.turnZ1],
+      [TX, hall.turnZ0, TX + 0.08, pz0],
+      [TX, pz1, TX + 0.08, hall.turnZ1],
     ]) {
       push('wall', boxGeo(ax, y, az, bx, y + H, bz));
       solid(0, ax, az, bx, bz);
     }
-    push('wall', boxGeo(XC - 0.08, y + 2.45, portalZ0, XC, y + H, portalZ1));
+    push('wall', boxGeo(TX, y + 2.45, pz0, TX + 0.08, y + H, pz1));
     const lobbyStairs = mesh(new THREE.PlaneGeometry(1.4, 0.24), plate('ESCALERAS / STAIRS', 640, 144));
     lobbyStairs.position.set((hall.x0 + hall.x1) / 2, y + 2.55, z1 - 0.032);
     lobbyStairs.rotation.y = Math.PI;
-    for (const [x, z] of [[0.08, 5.6], [0.08, 9.8], [0.08, 14.2], [2.65, 17.3], [6.8, 17.3]]) {
+    for (const [x, z] of [[0.08, 5.6], [0.08, 9.2], [-3.4, 10.8], [-7.8, 10.8]]) {
       add(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, 0.25), M.sconce), x, y + H - 0.06, z);
     }
 
@@ -806,7 +845,9 @@ export function buildAtrium(ctx) {
   }
 
   // The roof: just a cap over the elevator shaft (there's no floor 13).
+  inU = true;
   push('slab', boxGeo(XC, ROOF, LIFT_Z - 0.85, XC + 1.85, ROOF + 0.2, LIFT_Z + 0.85));
+  inU = false;
 
   // ======================= elevator 1: a cab you can ride =======================
   const cab = new THREE.Group();
@@ -893,7 +934,7 @@ export function buildAtrium(ctx) {
     const halves = [-1, 1].map((s) => {
       // Keep both sliding doors behind the trim and clear of the cab's front.
       const d = mesh(new THREE.BoxGeometry(0.012, 2.2, 0.55), M.steel);
-      d.position.set(o.x - 0.01, o.y + 1.1, o.z + s * 0.275);
+      d.position.set(o.x - 0.01 * cabSign(k), o.y + 1.1, o.z + s * 0.275);
       return d;
     });
     landings.push({ halves, o, open: 0 });
@@ -912,9 +953,14 @@ export function buildAtrium(ctx) {
   function placeCab(k) {
     lift.k = k;
     const o = cabAt(k);
+    const s = cabSign(k);
     cab.position.copy(o);
+    cab.rotation.y = s > 0 ? 0 : Math.PI;
     outDispTex.redraw(String(k));
-    const set = (c, x0, z0, x1, z1) => Object.assign(c, { x0: o.x + x0, z0: o.z + z0, x1: o.x + x1, z1: o.z + z1 });
+    const set = (c, x0, z0, x1, z1) => Object.assign(c, {
+      x0: o.x + Math.min(s * x0, s * x1), x1: o.x + Math.max(s * x0, s * x1),
+      z0: o.z + Math.min(s * z0, s * z1), z1: o.z + Math.max(s * z0, s * z1),
+    });
     set(cabCols[0], 1.58, -0.9, 1.8, 0.9);
     set(cabCols[1], 0, 0.78, 1.8, 0.95);
     set(cabCols[2], 0, -0.95, 1.8, -0.78);
@@ -923,12 +969,15 @@ export function buildAtrium(ctx) {
   }
   function placeDoorCol() {
     const o = cabAt(state.level);
-    Object.assign(doorCol, { x0: o.x - 0.1, x1: o.x + 0.02, z0: o.z - 0.55, z1: o.z + 0.55 });
+    const s = cabSign(state.level);
+    Object.assign(doorCol, { x0: o.x + Math.min(-0.1 * s, 0.02 * s), x1: o.x + Math.max(-0.1 * s, 0.02 * s), z0: o.z - 0.55, z1: o.z + 0.55 });
   }
   placeCab(OUR_K);
   const insideCab = (p) => {
     const o = cabAt(lift.k);
-    return state.level === lift.k && p.x > o.x - 0.05 && p.x < o.x + CAB_BACK && Math.abs(p.z - o.z) < CAB_SIDE;
+    const s = cabSign(lift.k);
+    const dx = s * (p.x - o.x);
+    return state.level === lift.k && dx > -0.05 && dx < CAB_BACK && Math.abs(p.z - o.z) < CAB_SIDE;
   };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   async function ride(to) {
@@ -958,10 +1007,13 @@ export function buildAtrium(ctx) {
     placeCab(to);
     if (inside) {
       const pl = ctx.player();
-      const yaw = pl.yaw;
+      // Keep your place in the cab, which may face the other way now.
+      const sa = cabSign(from);
+      const sb = cabSign(to);
+      const yaw = pl.yaw + (sa === sb ? 0 : Math.PI);
       const pitch = pl.pitch;
       setLevel(to);
-      pl.place({ x: p.x - a.x + b.x, z: p.z - a.z + b.z, yaw, pitch });
+      pl.place({ x: b.x + sb * sa * (p.x - a.x), z: b.z + sb * sa * (p.z - a.z), yaw, pitch });
     }
     drawPanel(-1, to);
     ctx.sound.bell && ctx.sound.bell();
@@ -973,7 +1025,7 @@ export function buildAtrium(ctx) {
   function arrived(k) {
     if (k === 0) ctx.toast('The lobby. Say hola at reception, or go out the front doors and down the steps to Reforma.', 5000);
     else if (k === 1) ctx.toast('The courtyard at the bottom of the well: couches, a fountain, and the sky far above.', 4500);
-    else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on the left.', 3200);
+    else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on your left as you step out.', 3200);
     else if (k === R_K) ctx.toast('Floor 12, the top floor. Every door is locked… except maybe 1202, which has an electronic lock.', 4200);
     else ctx.toast(`Floor ${k}. Nothing to do here but wander — every door is locked.`, 3200);
   }
@@ -1007,6 +1059,7 @@ export function buildAtrium(ctx) {
   const outDisp = mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: outDispTex, toneMapped: false }));
   const doorProxies = [];
   const plateMeshes = [];
+  inU = true;
   const mkDoor = (side, i) => {
     const pr = hidden();
     pr.scale.set(1.0, 2.15, 0.06);
@@ -1023,27 +1076,29 @@ export function buildAtrium(ctx) {
   const lift2 = hidden();
   lift2.scale.set(0.1, 2.2, 1.3);
   lift2.userData.interact = { label: (h) => (h.distance < 3 ? 'Elevator 2' : null), act: () => ctx.toast('A little sign says “FUERA DE SERVICIO” — elevator 2 is out of service. Use elevator 1.', 3600) };
+  inU = false;
   const FAR = -9999;
   function moveFollowers(k) {
     const o = cabAt(k);
-    const front = 0;
-    callBtn.position.set(o.x - 0.05 - front, o.y + 1.1, o.z + 0.78);
-    outDisp.position.set(o.x - 0.04 - front, o.y + 2.55, o.z);
-    outDisp.rotation.y = -Math.PI / 2;
+    const s = cabSign(k);
+    callBtn.position.set(o.x - 0.05 * s, o.y + 1.1, o.z + 0.78 * s);
+    outDisp.position.set(o.x - 0.04 * s, o.y + 2.55, o.z);
+    outDisp.rotation.y = -s * Math.PI / 2;
     outDispTex.redraw(String(lift.k));
     const gallery = k >= 1 && k <= MAX_K;
     const y = levelY(k);
     doorProxies.forEach(({ pr, side, i }, n) => {
       const pl = plateMeshes[n];
       const x = side === 'L' ? LEFT_X[i] : RIGHT_X[i];
-      const ours = k === OUR_K && side === 'L' && i === 1;
+      const ours = k === OUR_K && side === 'R' && i === 1;
       if (!gallery || ours) {
         pr.position.y = FAR;
         pl.position.y = FAR;
         return;
       }
-      const opens = k === R_K && side === 'L' && i === 1; // 1202: see its own door
-      const num = `${k}0${side === 'L' ? i + 1 : 6 - i}`;
+      const opens = k === R_K && side === 'R' && i === 1; // 1202: see its own door
+      // 01-03 are on the suite's side (seen from the world, west to east).
+      const num = `${k}0${side === 'R' ? i + 1 : 6 - i}`;
       pr.userData.num = num;
       pr.position.set(x, opens ? FAR : y + 1.075, side === 'L' ? ZL + 0.08 : ZR - 0.08);
       pl.material.map.redraw(num);
@@ -1073,10 +1128,23 @@ export function buildAtrium(ctx) {
   setLevel(OUR_K);
 
   for (const [key, list] of Object.entries(geos)) mesh(mergeGeometries(list), M[key]);
+  inU = true;
+  for (const [key, list] of Object.entries(ugeos)) mesh(mergeGeometries(list), M[key]);
+  inU = false;
 
   // The same x/z positions occur on every turn. Keep an unwrapped angle so
   // the player can walk either way and step off at any landing.
-  function limit(pos, radius) {
+  function limit(world, radius) {
+    if (state.level === OUR_K && world.z < WZ - 0.5) return; // in the suite
+    const pos = { x: uX(world.x), z: uZ(world.z) };
+    const before = stairProgress;
+    limitU(pos, radius);
+    if (stairProgress !== null || before !== null) {
+      world.x = uX(pos.x);
+      world.z = uZ(pos.z);
+    }
+  }
+  function limitU(pos, radius) {
     let x = pos.x - STAIR_CENTER_X;
     let z = pos.z - STAIR_CENTER_Z;
     const opening = STAIR_PORTAL - radius;
@@ -1115,9 +1183,9 @@ export function buildAtrium(ctx) {
 
   // Where the floor is under you on each level.
   function floorAt(x, z) {
-    if (stairProgress !== null && x >= STAIR_ENTRY_X) {
-      const dx = x - STAIR_CENTER_X;
-      const dz = z - STAIR_CENTER_Z;
+    if (stairProgress !== null && uX(x) >= STAIR_ENTRY_X) {
+      const dx = uX(x) - STAIR_CENTER_X;
+      const dz = uZ(z) - STAIR_CENTER_Z;
       if (dx <= -STAIR_INNER) return levelY(state.level);
       const startY = levelY(MAX_K - Math.floor(stairProgress / TURN));
       if (dx >= STAIR_INNER && Math.abs(dz) >= STAIR_INNER) {

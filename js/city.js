@@ -22,8 +22,15 @@ export const HOTEL_ELEVATOR = {
   shaftDepth: 1.85,
 };
 // Stairwell and ground-floor corridor cutouts shared with the atrium.
+// HOTEL_ELEVATOR.gallery and HOTEL_STAIRWELL are in the U's own plan (see
+// js/atrium.js); the U is then turned half a turn about HOTEL_U_TURN, so in
+// the world its elevators and stairs are at the west end, and suite 602 is on
+// its far (right-hand) gallery.
 export const HOTEL_STAIRWELL = { x0: HOTEL_ELEVATOR.gallery.x, x1: 13.45, z0: 15.58, z1: 18.94 };
-export const HOTEL_STAIR_HALL = { x0: -0.7, x1: 0.85, z0: 3.4, turnZ0: 16.5, turnZ1: 18.1 };
+export const HOTEL_U_TURN = { x: -1.3, z: 14.05 };
+// The lobby's passage to the stairs (in the world): south under the gallery,
+// then west to the bottom of the stairs at x = turnX.
+export const HOTEL_STAIR_HALL = { x0: -0.7, x1: 0.85, z0: 3.4, turnZ0: 10.0, turnZ1: 11.6, turnX: -12.0 };
 const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
 // Room 1202 on floor 12, right above our suite: a pool hall and a room.
 // (y0 is low enough for the pool to sink into the floor.)
@@ -287,7 +294,7 @@ export function buildWorld(scene) {
   //  - the lobby on floor 0, right under the living and dining room
   //    (x -3.1 .. 1.0, z -5.15 .. 3.4), with elevator 1's cab beside it;
   //  - room 1202 on floor 12 (HOTEL_1202), with its pool;
-  //  - the open-air well (x -10 .. 9.4, z 9.15 .. 18.95) from floor 1 up;
+  //  - the open-air well (x -12 .. 7.4, z 9.15 .. 18.95) from floor 1 up;
   //  - elevator 1's shaft, the spiral stairwell and its lobby corridor.
   const F = HOTEL_FLOOR_HEIGHT;
   const L1 = LOBBY_Y + F;
@@ -316,21 +323,37 @@ export function buildWorld(scene) {
     facadeBox(r.x0, r.y0, HOTEL_FRONT, r.x1, r.y1, r.z0);
   }
   facadeBox(-26, GROUND, 18.95, 26, HOTEL_ROOF, 30);
-  facadeBox(-26, GROUND, 9.15, -10, HOTEL_ROOF, 18.95);
-  // Below the courtyard the lobby passage turns east to meet the stairs.
-  facadeBox(-10, GROUND, 9.15, 9.4, LOBBY_Y, 18.95);
-  facadeBox(-10, LOBBY_Y, 9.15, hall.x0, L1 - 0.3, 18.95);
-  facadeBox(hall.x0, LOBBY_Y, hall.turnZ1, 9.4, L1 - 0.3, 18.95);
-  facadeBox(hall.x1, LOBBY_Y, 9.15, 9.4, L1 - 0.3, hall.turnZ0);
-  facadeBox(9.4, GROUND, 9.15, 26, LOBBY_Y, 18.95);
-  facadeBox(9.4, LOBBY_Y, 9.15, 26, L1 - 0.3, stair.z0);
-  facadeBox(9.4, LOBBY_Y, stair.z1, 26, L1 - 0.3, 18.95);
-  facadeBox(stair.x1, LOBBY_Y, stair.z0, 26, L1 - 0.3, stair.z1);
-  facadeBox(gallery.x, L1 - 0.3, 9.15, 26, HOTEL_ROOF, shaftZ0);
-  facadeBox(gallery.x, L1 - 0.3, shaftZ1, 26, HOTEL_ROOF, stair.z0);
-  facadeBox(9.4, L1 - 0.3, stair.z1, 26, HOTEL_ROOF, 18.95);
-  facadeBox(stair.x1, L1 - 0.3, stair.z0, 26, HOTEL_ROOF, stair.z1);
-  facadeBox(gallery.x + shaftDepth, L1 - 0.3, shaftZ0, 26, HOTEL_ROOF, shaftZ1);
+  {
+    // The well, the elevator shaft and the stairwell, turned with the U.
+    const ux = (x) => 2 * HOTEL_U_TURN.x - x;
+    const uz = (z) => 2 * HOTEL_U_TURN.z - z;
+    const cx0 = ux(stair.x1); // the core's west side
+    const cx1 = ux(gallery.x); // the core's face (the west end of the well)
+    const sz0 = uz(stair.z1); // the stairwell
+    const sz1 = uz(stair.z0);
+    const ex0 = ux(gallery.x + shaftDepth); // elevator 1's shaft
+    const ez0 = uz(shaftZ1);
+    const ez1 = uz(shaftZ0);
+    const wx1 = ux(-10); // the well's east end
+    const Y1 = L1 - 0.3;
+    const ZA = 9.15;
+    const ZB = 18.95;
+    facadeBox(-26, GROUND, ZA, 26, LOBBY_Y, ZB);
+    // Floor 0, under the courtyard: the passage and the bottom of the stairs.
+    facadeBox(-26, LOBBY_Y, ZA, cx0, Y1, ZB);
+    facadeBox(cx0, LOBBY_Y, ZA, cx1, Y1, sz0);
+    facadeBox(cx0, LOBBY_Y, sz1, cx1, Y1, ZB);
+    facadeBox(cx1, LOBBY_Y, ZA, hall.x0, Y1, hall.turnZ0);
+    facadeBox(cx1, LOBBY_Y, hall.turnZ1, hall.x1, Y1, ZB);
+    facadeBox(hall.x1, LOBBY_Y, ZA, 26, Y1, ZB);
+    // Floors 1-12: the core round the stairs and the elevator shaft.
+    facadeBox(-26, Y1, ZA, cx0, HOTEL_ROOF, ZB);
+    facadeBox(cx0, Y1, ZA, cx1, HOTEL_ROOF, sz0);
+    facadeBox(cx0, Y1, sz1, cx1, HOTEL_ROOF, ez0);
+    facadeBox(cx0, Y1, ez0, ex0, HOTEL_ROOF, ez1);
+    facadeBox(cx0, Y1, ez1, cx1, HOTEL_ROOF, ZB);
+    facadeBox(wx1, Y1, ZA, 26, HOTEL_ROOF, ZB);
+  }
   // Neighbouring balconies above, below and beside ours.
   const balc = [];
   const lastBalcony = Math.floor((HOTEL_ROOF - 2.95) / HOTEL_FLOOR_HEIGHT);
