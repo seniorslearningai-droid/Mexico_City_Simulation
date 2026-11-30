@@ -114,7 +114,7 @@ the street doors.
 
 | Floor | What's there |
 | --- | --- |
-| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) |
+| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) — except room 1202: tap its electronic lock to open the door, with a heated pool on the left inside and an empty room on the right |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |
 | 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising to the sky above |

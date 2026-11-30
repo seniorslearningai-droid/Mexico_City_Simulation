@@ -25,6 +25,10 @@ export const HOTEL_ELEVATOR = {
 export const HOTEL_STAIRWELL = { x0: HOTEL_ELEVATOR.gallery.x, x1: 13.45, z0: 15.58, z1: 18.94 };
 export const HOTEL_STAIR_HALL = { x0: -0.7, x1: 0.85, z0: 3.4, turnZ0: 16.5, turnZ1: 18.1 };
 const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
+// Room 1202 on floor 12, right above our suite: a pool hall and a room.
+// (y0 is low enough for the pool to sink into the floor.)
+const R1202_Y = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
+export const HOTEL_1202 = { x0: -9.8, x1: 4.6, z0: 0.3, z1: 9.15, y0: R1202_Y - 1.5, y1: R1202_Y + 3.0 };
 const HOTEL_FRONT = -5.15; // facade plane (z)
 const AVE_NEAR = -5; // avenue cross-section starts at the facade...
 const AVE_W = 47; // ...and runs 47 m north
@@ -282,6 +286,7 @@ export function buildWorld(scene) {
   //  - our suite (x -10.75 .. 5.15, z to 9.15) on floor 6;
   //  - the lobby on floor 0, right under the living and dining room
   //    (x -3.1 .. 1.0, z -5.15 .. 3.4), with elevator 1's cab beside it;
+  //  - room 1202 on floor 12 (HOTEL_1202), with its pool;
   //  - the open-air well (x -10 .. 9.4, z 9.15 .. 18.95) from floor 1 up;
   //  - elevator 1's shaft, the spiral stairwell and its lobby corridor.
   const F = HOTEL_FLOOR_HEIGHT;
@@ -302,7 +307,14 @@ export function buildWorld(scene) {
   facadeBox(lobby.x, LOBBY_Y, HOTEL_FRONT, lobbyBack, L1, lobby.z - shaftHalfWidth);
   facadeBox(lobby.x, LOBBY_Y, lobby.z + shaftHalfWidth, lobbyBack, L1, hall.z0);
   facadeBox(-10.75, L1, HOTEL_FRONT, 5.15, -0.26, 9.15);
-  facadeBox(-10.75, 2.95, HOTEL_FRONT, 5.15, HOTEL_ROOF, 9.15);
+  {
+    const r = HOTEL_1202;
+    facadeBox(-10.75, 2.95, HOTEL_FRONT, 5.15, r.y0, 9.15);
+    facadeBox(-10.75, r.y1, HOTEL_FRONT, 5.15, HOTEL_ROOF, 9.15);
+    facadeBox(-10.75, r.y0, HOTEL_FRONT, r.x0, r.y1, 9.15);
+    facadeBox(r.x1, r.y0, HOTEL_FRONT, 5.15, r.y1, 9.15);
+    facadeBox(r.x0, r.y0, HOTEL_FRONT, r.x1, r.y1, r.z0);
+  }
   facadeBox(-26, GROUND, 18.95, 26, HOTEL_ROOF, 30);
   facadeBox(-26, GROUND, 9.15, -10, HOTEL_ROOF, 18.95);
   // Below the courtyard the lobby passage turns east to meet the stairs.

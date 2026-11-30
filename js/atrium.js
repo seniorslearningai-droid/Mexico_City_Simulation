@@ -2,7 +2,9 @@
 // a spiral staircase, and a lobby with steps down to the street.
 //
 // Floors 0-12 (the suite is on 6, at y = 0); the roof is above 12:
-//   7-12 galleries with locked doors (12 is the top floor)
+//   7-12 galleries with locked doors (12 is the top floor), except 1202:
+//       it has an electronic lock that opens, and inside it a pool on the
+//       left and an (empty, for now) room on the right
 //   6   your floor: the vestibule to Suite 602
 //   2-5 galleries with locked doors
 //   1   the bottom of the well: a courtyard with couches, a fountain, palms
@@ -22,7 +24,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meterUV } from './room.js';
-import { STREET_Y, HOTEL_ELEVATOR, HOTEL_STAIRWELL, HOTEL_STAIR_HALL } from './city.js';
+import { STREET_Y, HOTEL_ELEVATOR, HOTEL_STAIRWELL, HOTEL_STAIR_HALL, HOTEL_1202 } from './city.js';
 import * as T from './textures.js';
 
 const FH = 3.15; // floor-to-floor height
@@ -66,6 +68,13 @@ const STAIR_Z1 = LB.z0 - STEP_RUN * STEPS; // bottom of the front steps
 // Door centres along each gallery.
 const LEFT_X = [-7.0, -1.1, 4.0];
 const RIGHT_X = [4.0, -1.5, -7.0];
+// Room 1202 (the middle door on the left of floor 12).
+const R_K = 12;
+const R_DX = LEFT_X[1]; // its door's centre
+const R_FX0 = -2.2; // the entry hall between the pool (west) and the room (east)
+const R_FX1 = 0.0;
+const R_FZ = 5.5; // the end of the entry hall
+const POOL = { x0: -8.6, x1: -3.6, z0: 1.4, z1: 7.4 };
 
 // Where elevator 1's cab stands on each floor (its door threshold, facing -x).
 const cabAt = (k) => (k === 0 ? new THREE.Vector3(LB.x1, L0, HOTEL_ELEVATOR.lobby.z) : new THREE.Vector3(XC, levelY(k), LIFT_Z));
@@ -77,7 +86,7 @@ export function buildAtrium(ctx) {
   const state = { level: OUR_K, riding: false };
   let stairProgress = null;
   const keyed = []; // [levelKey, collider]
-  const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K ? k : 'gal');
+  const levelKey = (k) => (k === 0 || k === 1 || k === OUR_K || k === R_K ? k : 'gal');
   const geos = {};
   const push = (key, geo) => (geos[key] || (geos[key] = [])).push(geo);
   const boxGeo = (x0, y0, z0, x1, y1, z1) => {
@@ -184,7 +193,13 @@ export function buildAtrium(ctx) {
   push('wall', boxGeo(X0, WB, ZL, XC, 0, ZL + 0.02));
   push('wall', boxGeo(X0, 0, ZL, -3.0, 2.85, ZL + 0.02));
   push('wall', boxGeo(0.5, 0, ZL, XC, 2.85, ZL + 0.02));
-  push('wall', boxGeo(X0, 2.85, ZL, XC, ROOF, ZL + 0.02));
+  {
+    const y = levelY(R_K);
+    push('wall', boxGeo(X0, 2.85, ZL, XC, y, ZL + 0.02));
+    push('wall', boxGeo(X0, y, ZL, R_DX - 0.5, ROOF, ZL + 0.02));
+    push('wall', boxGeo(R_DX + 0.5, y, ZL, XC, ROOF, ZL + 0.02));
+    push('wall', boxGeo(R_DX - 0.5, y + 2.15, ZL, R_DX + 0.5, ROOF, ZL + 0.02));
+  }
   push('wall', boxGeo(X0, WB, ZR - 0.02, XC, ROOF, ZR));
   push('wall', boxGeo(X0, WB, ZL, X0 + 0.02, ROOF, ZR));
   push('wall', boxGeo(XC - 0.02, WB, ZL, XC, ROOF, LIFT_Z - 0.55));
@@ -225,6 +240,7 @@ export function buildAtrium(ctx) {
     // Room doors (your own, on floor 6, is in its vestibule instead).
     for (const x of LEFT_X) {
       if (k === OUR_K && x === -1.1) continue;
+      if (k === R_K && x === R_DX) continue; // 1202 has a door that opens
       push('frame', boxGeo(x - 0.6, y, ZL + 0.02, x + 0.6, y + 2.3, ZL + 0.05));
       push('door', boxGeo(x - 0.5, y, ZL + 0.05, x + 0.5, y + 2.15, ZL + 0.08));
       push('brass', boxGeo(x + 0.33, y + 0.97, ZL + 0.08, x + 0.43, y + 1.03, ZL + 0.13));
@@ -348,11 +364,221 @@ export function buildAtrium(ctx) {
     solid(6, -3.25, 6.55, -3.0, 9.1);
   }
 
+  // ======================= room 1202: a pool and a room =======================
+  const r1202 = { open: 0, target: 0, unlocked: false };
+  {
+    const y = levelY(R_K);
+    const R = HOTEL_1202;
+    const H = 2.85;
+    M.tile = std({ map: T.talavera(), color: 0xffffff, roughness: 0.35 });
+    M.poolTile = std({ color: 0x3a9ac8, roughness: 0.3 });
+    M.deckTile = std({ map: T.saltillo(), color: 0xf0e6da, roughness: 0.6 });
+    M.floorWood = std({ map: T.woodFloor(), roughness: 0.7 });
+    M.poolWater = std({ color: 0x48b8e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.7, depthWrite: false });
+    M.ledRed = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false });
+    M.ledGreen = new THREE.MeshBasicMaterial({ color: 0x2aff6a, toneMapped: false });
+    // The shell: outer walls 2 cm inside the building's hole, and a ceiling.
+    push('wall', boxGeo(R.x0, y - 0.3, R.z0, R.x0 + 0.02, y + H, ZL));
+    push('wall', boxGeo(R.x1 - 0.02, y - 0.3, R.z0, R.x1, y + H, ZL));
+    push('wall', boxGeo(R.x0, y - 0.3, R.z0, R.x1, y + H, R.z0 + 0.02));
+    push('white', boxGeo(R.x0, y + H, R.z0, R.x1, y + H + 0.1, ZL));
+    // Floors: tiles round the pool, marble in the entry hall, wood in the room.
+    const { x0: px0, x1: px1, z0: pz0, z1: pz1 } = POOL;
+    push('deckTile', boxGeo(R.x0, y - 0.3, R.z0, R_FX0, y, pz0));
+    push('deckTile', boxGeo(R.x0, y - 0.3, pz1, R_FX0, y, ZL));
+    push('deckTile', boxGeo(R.x0, y - 0.3, pz0, px0, y, pz1));
+    push('deckTile', boxGeo(px1, y - 0.3, pz0, R_FX0, y, pz1));
+    push('marble', boxGeo(R_FX0, y - 0.3, R_FZ, R_FX1, y, ZL));
+    push('slab', boxGeo(R_FX0, y - 0.3, R.z0, R_FX1, y, R_FZ));
+    push('floorWood', boxGeo(R_FX1, y - 0.3, R.z0, R.x1, y, ZL));
+    // The pool: a tiled basin sunk into the floor, with a white stone rim.
+    const PD = 1.3;
+    push('poolTile', boxGeo(px0, y - PD - 0.1, pz0, px1, y - PD, pz1));
+    push('poolTile', boxGeo(px0 - 0.1, y - PD, pz0, px0, y - 0.3, pz1));
+    push('poolTile', boxGeo(px1, y - PD, pz0, px1 + 0.1, y - 0.3, pz1));
+    push('poolTile', boxGeo(px0, y - PD, pz0 - 0.1, px1, y - 0.3, pz0));
+    push('poolTile', boxGeo(px0, y - PD, pz1, px1, y - 0.3, pz1 + 0.1));
+    for (const [a, b, c, d] of [
+      [px0 - 0.25, pz0 - 0.25, px1 + 0.25, pz0],
+      [px0 - 0.25, pz1, px1 + 0.25, pz1 + 0.25],
+      [px0 - 0.25, pz0, px0, pz1],
+      [px1, pz0, px1 + 0.25, pz1],
+    ]) push('white', boxGeo(a, y, b, c, y + 0.04, d));
+    // A band of Talavera tiles round the pool hall's walls.
+    push('tile', boxGeo(R.x0 + 0.02, y, R.z0 + 0.02, R.x0 + 0.03, y + 1.2, ZL));
+    push('tile', boxGeo(R.x0 + 0.02, y, R.z0 + 0.02, R_FX0 - 0.06, y + 1.2, R.z0 + 0.03));
+    const water = mesh(new THREE.PlaneGeometry(px1 - px0, pz1 - pz0), M.poolWater);
+    water.rotation.x = -Math.PI / 2;
+    water.position.set((px0 + px1) / 2, y - 0.14, (pz0 + pz1) / 2);
+    api.poolWater = water;
+    // Lights under the water.
+    for (const z of [2.9, 5.9]) {
+      const l = mesh(new THREE.CircleGeometry(0.14, 16), M.lit);
+      l.position.set(px0 - 0.005 + 0.01, y - 0.8, z);
+      l.rotation.y = Math.PI / 2;
+    }
+    // A ladder into the deep end.
+    for (const dz of [-0.25, 0.25]) {
+      const z = pz1 - 1.2 + dz;
+      push('steel', boxGeo(px1 - 0.06, y - 1.0, z - 0.02, px1 - 0.02, y + 0.75, z + 0.02));
+      push('steel', boxGeo(px1 - 0.06, y + 0.71, z - 0.02, px1 + 0.35, y + 0.75, z + 0.02));
+      push('steel', boxGeo(px1 + 0.31, y, z - 0.02, px1 + 0.35, y + 0.75, z + 0.02));
+    }
+    for (const h of [-0.9, -0.6, -0.3]) push('steel', boxGeo(px1 - 0.12, y + h, pz1 - 1.45, px1 - 0.06, y + h + 0.03, pz1 - 0.95));
+    interact(water, {
+      label: (h) => (h.distance < 4 ? 'Dip your toes in' : null),
+      act: () => {
+        ctx.sound.whoosh && ctx.sound.whoosh();
+        ctx.toast('Ooh, it’s warm! A heated pool on the twelfth floor — and you found the way in.', 4200);
+      },
+    });
+    const ps = mesh(new THREE.PlaneGeometry(1.4, 0.32), plate('PISCINA · POOL', 640, 144, '#1f4f6a', '#ffffff'));
+    ps.position.set(R.x0 + 0.04, y + 2.3, (pz0 + pz1) / 2);
+    ps.rotation.y = Math.PI / 2;
+    palm(R.x0 + 0.6, y, R.z0 + 0.6, R_K);
+    palm(R.x0 + 0.6, y, ZL - 0.8, R_K);
+    palm(R_FX0 - 0.55, y, R.z0 + 0.6, R_K);
+    // The entry hall: open to the pool on the left, a doorway to the room on the right.
+    const W = 0.06;
+    const OPEN0 = 5.9; // the pool opening
+    const OPEN1 = 8.6;
+    const RD0 = 6.8; // the room's doorway
+    const RD1 = 7.8;
+    push('wall', boxGeo(R_FX0 - W, y, R.z0, R_FX0 + W, y + H, OPEN0));
+    push('wall', boxGeo(R_FX0 - W, y, OPEN1, R_FX0 + W, y + H, ZL));
+    push('wall', boxGeo(R_FX0 - W, y + 2.4, OPEN0, R_FX0 + W, y + H, OPEN1));
+    push('wall', boxGeo(R_FX1 - W, y, R.z0, R_FX1 + W, y + H, RD0));
+    push('wall', boxGeo(R_FX1 - W, y, RD1, R_FX1 + W, y + H, ZL));
+    push('wall', boxGeo(R_FX1 - W, y + 2.15, RD0, R_FX1 + W, y + H, RD1));
+    push('wall', boxGeo(R_FX0 + W, y, R_FZ - W, R_FX1 - W, y + H, R_FZ + W));
+    push('frame', boxGeo(R_FX1 - W - 0.03, y, RD0 - 0.1, R_FX1 + W + 0.03, y + 2.25, RD0));
+    push('frame', boxGeo(R_FX1 - W - 0.03, y, RD1, R_FX1 + W + 0.03, y + 2.25, RD1 + 0.1));
+    push('frame', boxGeo(R_FX1 - W - 0.03, y + 2.15, RD0 - 0.1, R_FX1 + W + 0.03, y + 2.25, RD1 + 0.1));
+    push('sconce', boxGeo(-1.22, y + 1.9, R_FZ + W, -0.98, y + 2.15, R_FZ + W + 0.07));
+    // Ceiling lights.
+    for (const [lx, lz] of [[-6.1, 2.4], [-6.1, 6.4], [-1.1, 7.3], [2.3, 2.6], [2.3, 6.6]]) {
+      push('lit', boxGeo(lx - 0.3, y + H - 0.02, lz - 0.3, lx + 0.3, y + H, lz + 0.3));
+    }
+    for (const [lx, lz] of [[-6.1, 4.4], [2.3, 4.7]]) {
+      const l = new THREE.PointLight(0xfff0dc, 9, 11, 1.4);
+      l.position.set(lx, y + H - 0.4, lz);
+      group.add(l);
+    }
+    // Inside trim round the front door.
+    push('frame', boxGeo(R_DX - 0.6, y, ZL - 0.03, R_DX - 0.5, y + 2.3, ZL));
+    push('frame', boxGeo(R_DX + 0.5, y, ZL - 0.03, R_DX + 0.6, y + 2.3, ZL));
+    push('frame', boxGeo(R_DX - 0.5, y + 2.15, ZL - 0.03, R_DX + 0.5, y + 2.3, ZL));
+    // ...and outside, on the gallery.
+    push('frame', boxGeo(R_DX - 0.6, y, ZL + 0.02, R_DX - 0.5, y + 2.3, ZL + 0.05));
+    push('frame', boxGeo(R_DX + 0.5, y, ZL + 0.02, R_DX + 0.6, y + 2.3, ZL + 0.05));
+    push('frame', boxGeo(R_DX - 0.5, y + 2.15, ZL + 0.02, R_DX + 0.5, y + 2.3, ZL + 0.05));
+
+    // The door: hinged on its left (seen from the gallery), swinging inwards.
+    const hinge = new THREE.Group();
+    add(hinge, R_DX - 0.5, y, ZL + 0.015);
+    const leaf = new THREE.Mesh(boxGeo(0.005, 0, -0.025, 0.995, 2.14, 0.025), M.door);
+    leaf.userData.noShadow = true;
+    hinge.add(leaf);
+    for (const s of [-1, 1]) {
+      const h = new THREE.Mesh(boxGeo(0.82, 0.97, s * 0.025, 0.93, 1.03, s * 0.075), M.brass);
+      h.userData.noShadow = true;
+      hinge.add(h);
+    }
+    r1202.hinge = hinge;
+    // The electronic lock beside it: a keypad with a light.
+    const padTex = plateTex('', 128, 192, '#1a1c20');
+    {
+      const g = padTex.image.getContext('2d');
+      g.fillStyle = '#1a1c20';
+      g.fillRect(0, 0, 128, 192);
+      g.fillStyle = '#9ab8c8';
+      g.font = 'bold 22px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (let i = 0; i < 12; i++) {
+        const t = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'][i];
+        const cx = 28 + (i % 3) * 36;
+        const cy = 62 + Math.floor(i / 3) * 34;
+        g.strokeStyle = '#5a6a74';
+        g.lineWidth = 2;
+        g.strokeRect(cx - 14, cy - 13, 28, 26);
+        g.fillText(t, cx, cy + 1);
+      }
+      padTex.needsUpdate = true;
+    }
+    const PX = R_DX + 0.85;
+    push('dark', boxGeo(PX - 0.08, y + 0.92, ZL + 0.02, PX + 0.08, y + 1.2, ZL + 0.045));
+    const pad = mesh(new THREE.PlaneGeometry(0.13, 0.195), new THREE.MeshBasicMaterial({ map: padTex, toneMapped: false }));
+    pad.position.set(PX, y + 1.05, ZL + 0.047);
+    const led = mesh(new THREE.BoxGeometry(0.03, 0.015, 0.01), M.ledRed);
+    led.position.set(PX, y + 1.175, ZL + 0.05);
+    r1202.led = led;
+    const padHit = hidden();
+    padHit.scale.set(0.2, 0.32, 0.06);
+    padHit.position.set(PX, y + 1.06, ZL + 0.05);
+    const setLock = (unlocked) => {
+      r1202.unlocked = unlocked;
+      led.material = unlocked ? M.ledGreen : M.ledRed;
+    };
+    const openDoor = () => {
+      r1202.target = 1;
+      ctx.sound.click && ctx.sound.click();
+    };
+    const closeDoor = () => {
+      r1202.target = 0;
+      ctx.sound.click && ctx.sound.click();
+    };
+    interact(padHit, {
+      label: (h) => (h.distance < 2.5 ? (r1202.target ? 'Electronic lock (unlocked)' : 'Tap the electronic lock') : null),
+      act: () => {
+        if (r1202.target) return;
+        ctx.sound.beep && ctx.sound.beep();
+        setLock(true);
+        ctx.toast('Beep-beep! The light turns green and the lock clicks open.', 3200);
+        setTimeout(openDoor, 450);
+      },
+    });
+    interact(hinge, {
+      label: (h) => {
+        if (h.distance > 2.8) return null;
+        if (r1202.target) return 'Close the door';
+        const inside = ctx.player().pos.z < ZL;
+        return inside || r1202.unlocked ? 'Open the door' : 'Room 1202 (electronic lock)';
+      },
+      act: () => {
+        if (r1202.target) return closeDoor();
+        const inside = ctx.player().pos.z < ZL;
+        if (inside || r1202.unlocked) return openDoor();
+        ctx.toast('Room 1202 has an electronic lock — tap the keypad beside the door.', 3200);
+      },
+    });
+    r1202.relock = () => setLock(false);
+
+    // Colliders inside.
+    solid(R_K, R.x0 - 0.3, R.z0, R.x0 + 0.08, ZL);
+    solid(R_K, R.x1 - 0.08, R.z0, R.x1 + 0.3, ZL);
+    solid(R_K, R.x0, R.z0 - 0.3, R.x1, R.z0 + 0.08);
+    solid(R_K, R_FX0 - W, R.z0, R_FX0 + W, OPEN0);
+    solid(R_K, R_FX0 - W, OPEN1, R_FX0 + W, ZL);
+    solid(R_K, R_FX1 - W, R.z0, R_FX1 + W, RD0);
+    solid(R_K, R_FX1 - W, RD1, R_FX1 + W, ZL);
+    solid(R_K, R_FX0, R_FZ - W, R_FX1, R_FZ + W);
+    solid(R_K, px0 - 0.05, pz0 - 0.05, px1 + 0.05, pz1 + 0.05); // you can't fall in
+    solid(R_K, px1, pz1 - 1.5, px1 + 0.4, pz1 - 0.9); // the ladder
+  }
+  // The door blocks the doorway while it's shut, and its open leaf the wall
+  // beside it.
+  const r1202Shut = { x0: R_DX - 0.5, x1: R_DX + 0.5, z0: ZL - 0.06, z1: ZL + 0.1, off: true };
+  const r1202Leaf = { x0: R_DX - 0.62, x1: R_DX - 0.42, z0: ZL - 1.05, z1: ZL - 0.05, off: true };
+
   // ======================= colliders for the gallery floors =======================
-  for (const key of ['gal', 6, 1]) {
+  for (const key of ['gal', 6, 1, R_K]) {
     if (key === 6) {
       solid(6, X0, 9.0, -3.0, ZL + 0.08);
       solid(6, 0.5, 9.0, XC, ZL + 0.08);
+    } else if (key === R_K) {
+      solid(R_K, X0, 9.0, R_DX - 0.5, ZL + 0.08);
+      solid(R_K, R_DX + 0.5, 9.0, XC, ZL + 0.08);
     } else solid(key, X0, 9.0, XC, ZL + 0.08);
     solid(key, X0, ZR - 0.08, XC, ZR + 0.2);
     solid(key, XC - 0.1, ZL, XC + 0.3, LIFT_Z - 0.55);
@@ -748,6 +974,7 @@ export function buildAtrium(ctx) {
     if (k === 0) ctx.toast('The lobby. Say hola at reception, or go out the front doors and down the steps to Reforma.', 5000);
     else if (k === 1) ctx.toast('The courtyard at the bottom of the well: couches, a fountain, and the sky far above.', 4500);
     else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on the left.', 3200);
+    else if (k === R_K) ctx.toast('Floor 12, the top floor. Every door is locked… except maybe 1202, which has an electronic lock.', 4200);
     else ctx.toast(`Floor ${k}. Nothing to do here but wander — every door is locked.`, 3200);
   }
   async function call() {
@@ -815,9 +1042,10 @@ export function buildAtrium(ctx) {
         pl.position.y = FAR;
         return;
       }
+      const opens = k === R_K && side === 'L' && i === 1; // 1202: see its own door
       const num = `${k}0${side === 'L' ? i + 1 : 6 - i}`;
       pr.userData.num = num;
-      pr.position.set(x, y + 1.075, side === 'L' ? ZL + 0.08 : ZR - 0.08);
+      pr.position.set(x, opens ? FAR : y + 1.075, side === 'L' ? ZL + 0.08 : ZR - 0.08);
       pl.material.map.redraw(num);
       pl.position.set(side === 'L' ? x + 0.85 : x - 0.85, y + 1.55, side === 'L' ? ZL + 0.025 : ZR - 0.025);
       pl.rotation.y = side === 'L' ? 0 : Math.PI;
@@ -922,6 +1150,17 @@ export function buildAtrium(ctx) {
     });
     doorCol.off = lift.k === state.level && lift.open > 0.6;
     if (api.jet) api.jet.scale.y = 1 + Math.sin(t * 6) * 0.08;
+    // Room 1202's door swings open or shut, and locks itself again when shut.
+    {
+      const was = r1202.open;
+      r1202.open += (r1202.target - r1202.open) * (1 - Math.exp(-dt * 4));
+      r1202.hinge.rotation.y = r1202.open * 1.62;
+      const here = state.level === R_K;
+      r1202Shut.off = !here || r1202.open > 0.6;
+      r1202Leaf.off = !here || r1202.open < 0.6;
+      if (r1202.target === 0 && was > 0.02 && r1202.open <= 0.02 && r1202.unlocked) r1202.relock();
+      if (api.poolWater) api.poolWater.position.y = levelY(R_K) - 0.14 + Math.sin(t * 1.3) * 0.006;
+    }
     if (api.clerk) api.clerk.rotation.y = Math.PI / 2 + Math.sin(t * 0.4) * 0.15;
     // Close the doors a while after you step out.
     const p = ctx.player().pos;
@@ -938,7 +1177,8 @@ export function buildAtrium(ctx) {
 
   Object.assign(api, {
     group,
-    colliders: [...keyed.map(([, c]) => c), ...cabCols, doorCol],
+    colliders: [...keyed.map(([, c]) => c), ...cabCols, doorCol, r1202Shut, r1202Leaf],
+    r1202,
     state,
     lift,
     setLevel,
