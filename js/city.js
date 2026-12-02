@@ -36,7 +36,9 @@ const HOTEL_ROOF = (13 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
 // room. Its x and z are in the U's own plan (it's turned with the U, see
 // HOTEL_U_TURN below); y0 is low enough for the pool to sink into the floor.
 const R1205_Y = (12 - SUITE_FLOOR) * HOTEL_FLOOR_HEIGHT;
-export const HOTEL_1205 = { x0: -9.8, x1: 9.0, z0: 0.3, z1: 9.15, y0: R1205_Y - 1.5, y1: R1205_Y + 3.0 };
+// Its pool is outdoors: a walled terrace from x0 to tx, open to the sky and
+// running back to the hotel's rear face (tz).
+export const HOTEL_1205 = { x0: -9.8, x1: 9.0, z0: 0.3, z1: 9.15, y0: R1205_Y - 1.5, y1: R1205_Y + 3.0, tx: -2.2, tz: -1.9 };
 const HOTEL_FRONT = -5.15; // facade plane (z)
 const AVE_NEAR = -5; // avenue cross-section starts at the facade...
 const AVE_W = 47; // ...and runs 47 m north
@@ -323,11 +325,12 @@ export function buildWorld(scene) {
     const x1 = 2 * HOTEL_U_TURN.x - r.x0;
     const z0 = 2 * HOTEL_U_TURN.z - r.z1; // 18.95, the gallery wall
     const z1 = 2 * HOTEL_U_TURN.z - r.z0;
+    const tx = 2 * HOTEL_U_TURN.x - r.tx; // the pool terrace runs from tx to x1, open to the sky
     facadeBox(-26, GROUND, z0, 26, r.y0, 30);
-    facadeBox(-26, r.y1, z0, 26, HOTEL_ROOF, 30);
+    facadeBox(-26, r.y1, z0, tx, HOTEL_ROOF, 30);
     facadeBox(-26, r.y0, z0, x0, r.y1, 30);
-    facadeBox(x1, r.y0, z0, 26, r.y1, 30);
-    facadeBox(x0, r.y0, z1, x1, r.y1, 30);
+    facadeBox(x0, r.y0, z1, tx, r.y1, 30);
+    facadeBox(x1, r.y0, z0, 26, HOTEL_ROOF, 30);
   }
   {
     // The well, the elevator shaft and the stairwell, turned with the U.

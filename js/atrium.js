@@ -3,8 +3,8 @@
 //
 // Floors 0-12 (the suite is on 6, at y = 0); the roof is above 12:
 //   7-12 galleries with locked doors (12 is the top floor), except 1205:
-//       it has an electronic lock that opens, and inside it a pool on the
-//       left and a lounge on the right (kitchen, bathroom, two couches, two
+//       it has an electronic lock that opens, and inside it an open-air pool
+//       terrace on the left and a lounge on the right (kitchen, bathroom, two couches, two
 //       tables with chairs, and a pool table)
 //   6   your floor: the vestibule to Suite 602
 //   2-5 galleries with locked doors
@@ -412,14 +412,21 @@ export function buildAtrium(ctx) {
     M.poolWater = std({ color: 0x48b8e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.7, depthWrite: false });
     M.ledRed = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false });
     M.ledGreen = new THREE.MeshBasicMaterial({ color: 0x2aff6a, toneMapped: false });
-    // The shell: outer walls 2 cm inside the building's hole, and a ceiling.
-    push('wall', boxGeo(R.x0, y - 0.3, R.z0, R.x0 + 0.02, y + H, ZL));
+    // The shell: outer walls 2 cm inside the building's hole, and a ceiling
+    // over the entry hall and the lounge. The pool terrace (x0 .. tx) is open
+    // to the sky, with walls up to the roof all round, and runs back to the
+    // rear of the hotel (tz).
+    const TZ0 = R.tz;
+    push('wall', boxGeo(R.x0, y - 0.3, TZ0, R.x0 + 0.02, ROOF, ZL));
     push('wall', boxGeo(R.x1 - 0.02, y - 0.3, R.z0, R.x1, y + H, ZL));
-    push('wall', boxGeo(R.x0, y - 0.3, R.z0, R.x1, y + H, R.z0 + 0.02));
-    push('white', boxGeo(R.x0, y + H, R.z0, R.x1, y + H + 0.1, ZL));
+    push('wall', boxGeo(R_FX0, y - 0.3, R.z0, R.x1, y + H, R.z0 + 0.02));
+    push('white', boxGeo(R_FX0 - 0.06, y + H, R.z0, R.x1, y + H + 0.1, ZL));
+    push('wall', boxGeo(R_FX0 - 0.06, y - 0.3, TZ0, R_FX0 + 0.06, ROOF, R.z0));
+    push('wall', boxGeo(R_FX0 - 0.06, y + H, R.z0, R_FX0 + 0.06, ROOF, ZL));
+    push('wall', boxGeo(R.x0, y - 0.3, TZ0, R_FX0 - 0.06, ROOF, TZ0 + 0.02));
     // Floors: tiles round the pool, marble in the entry hall, wood in the room.
     const { x0: px0, x1: px1, z0: pz0, z1: pz1 } = POOL;
-    push('deckTile', boxGeo(R.x0, y - 0.3, R.z0, R_FX0, y, pz0));
+    push('deckTile', boxGeo(R.x0, y - 0.3, TZ0, R_FX0, y, pz0));
     push('deckTile', boxGeo(R.x0, y - 0.3, pz1, R_FX0, y, ZL));
     push('deckTile', boxGeo(R.x0, y - 0.3, pz0, px0, y, pz1));
     push('deckTile', boxGeo(px1, y - 0.3, pz0, R_FX0, y, pz1));
@@ -439,9 +446,44 @@ export function buildAtrium(ctx) {
       [px0 - 0.25, pz0, px0, pz1],
       [px1, pz0, px1 + 0.25, pz1],
     ]) push('white', boxGeo(a, y, b, c, y + 0.04, d));
-    // A band of Talavera tiles round the pool hall's walls.
-    push('tile', boxGeo(R.x0 + 0.02, y, R.z0 + 0.02, R.x0 + 0.03, y + 1.2, ZL));
-    push('tile', boxGeo(R.x0 + 0.02, y, R.z0 + 0.02, R_FX0 - 0.06, y + 1.2, R.z0 + 0.03));
+    // A band of Talavera tiles along the terrace's west and back walls, and
+    // a white coping along the tops of its walls.
+    push('tile', boxGeo(R.x0 + 0.02, y, TZ0 + 0.02, R.x0 + 0.03, y + 1.2, ZL));
+    push('tile', boxGeo(R.x0 + 0.03, y, TZ0 + 0.02, R_FX0 - 0.06, y + 1.2, TZ0 + 0.03));
+    push('white', boxGeo(R.x0 - 0.05, ROOF, TZ0 - 0.05, R.x0 + 0.1, ROOF + 0.08, ZL));
+    push('white', boxGeo(R.x0 - 0.05, ROOF, TZ0 - 0.05, R_FX0 + 0.1, ROOF + 0.08, TZ0 + 0.1));
+    push('white', boxGeo(R_FX0 - 0.1, ROOF, TZ0 - 0.05, R_FX0 + 0.1, ROOF + 0.08, ZL));
+    // Sun loungers along the back of the pool, facing it, with umbrellas.
+    M.canvas = std({ color: 0xf2efe6, roughness: 0.9, side: THREE.DoubleSide });
+    const lounger = (lx, lz) => {
+      const g = new THREE.Group();
+      const b = (w, h, d, bx, by, bz, m) => {
+        const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+        o.position.set(bx, by, bz);
+        g.add(o);
+        return o;
+      };
+      b(0.7, 0.08, 1.3, 0, 0.32, 0.25, M.white);
+      b(0.7, 0.08, 0.7, 0, 0.55, -0.62, M.white).rotation.x = 0.75; // the back, raised at the head end
+      for (const [x, z] of [[-0.3, 0.8], [0.3, 0.8], [-0.3, -0.6], [0.3, -0.6]]) b(0.05, 0.3, 0.05, x, 0.15, z, M.wood);
+      b(0.66, 0.05, 1.2, 0, 0.385, 0.25, M.sofa2);
+      add(g, lx, y, lz);
+      interact(g, {
+        label: (h) => (h.distance < 3 ? 'Lie back on the lounger' : null),
+        act: () => {
+          // You face the pool (+z in the U's plan, which is -z in the world: yaw 0).
+          ctx.sit({ eye: new THREE.Vector3(uX(lx), y + 0.95, uZ(lz - 0.35)), yaw: 0, pitch: 0.12, calm: true });
+          ctx.toast('Sun on your face, the pool sparkling in front of you, and nothing but blue sky above. ¡Qué vida!', 4800);
+        },
+      });
+      solid(R_K, lx - 0.4, lz - 1.05, lx + 0.4, lz + 0.95);
+    };
+    for (const x of [-8.0, -6.1, -4.2]) lounger(x, -0.25);
+    for (const x of [-7.05, -5.15]) {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 8), M.dark), x, y + 1.15, -1.25);
+      add(new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.45, 12, 1, true), M.canvas), x, y + 2.3, -1.25);
+      round(R_K, x, -1.25, 0.12);
+    }
     const water = mesh(new THREE.PlaneGeometry(px1 - px0, pz1 - pz0), M.poolWater);
     water.rotation.x = -Math.PI / 2;
     water.position.set((px0 + px1) / 2, y - 0.14, (pz0 + pz1) / 2);
@@ -464,15 +506,15 @@ export function buildAtrium(ctx) {
       label: (h) => (h.distance < 4 ? 'Dip your toes in' : null),
       act: () => {
         ctx.sound.whoosh && ctx.sound.whoosh();
-        ctx.toast('Ooh, it’s warm! A heated pool on the twelfth floor — and you found the way in.', 4200);
+        ctx.toast('Ooh, it’s warm! A heated pool out in the open air, twelve floors up — and you found the way in.', 4200);
       },
     });
     const ps = mesh(new THREE.PlaneGeometry(1.4, 0.32), plate('PISCINA · POOL', 640, 144, '#1f4f6a', '#ffffff'));
     ps.position.set(R.x0 + 0.04, y + 2.3, (pz0 + pz1) / 2);
     ps.rotation.y = Math.PI / 2;
-    palm(R.x0 + 0.6, y, R.z0 + 0.6, R_K);
+    palm(R.x0 + 0.55, y, TZ0 + 0.55, R_K);
     palm(R.x0 + 0.6, y, ZL - 0.8, R_K);
-    palm(R_FX0 - 0.55, y, R.z0 + 0.6, R_K);
+    palm(R_FX0 - 0.6, y, TZ0 + 0.55, R_K);
     // The entry hall: open to the pool on the left, a doorway to the room on the right.
     const W = 0.06;
     const OPEN0 = 5.9; // the pool opening
@@ -491,10 +533,10 @@ export function buildAtrium(ctx) {
     push('frame', boxGeo(R_FX1 - W - 0.03, y + 2.15, RD0 - 0.1, R_FX1 + W + 0.03, y + 2.25, RD1 + 0.1));
     push('sconce', boxGeo(-1.22, y + 1.9, R_FZ + W, -0.98, y + 2.15, R_FZ + W + 0.07));
     // Ceiling lights.
-    for (const [lx, lz] of [[-6.1, 2.4], [-6.1, 6.4], [-1.1, 7.3], [2.2, 2.4], [2.2, 6.0], [7.7, 6.7], [6.0, 7.9], [7.3, 2.2]]) {
+    for (const [lx, lz] of [[-1.1, 7.3], [2.2, 2.4], [2.2, 6.0], [7.7, 6.7], [6.0, 7.9], [7.3, 2.2]]) {
       push('lit', boxGeo(lx - 0.3, y + H - 0.02, lz - 0.3, lx + 0.3, y + H, lz + 0.3));
     }
-    for (const [lx, lz, i, d] of [[-6.1, 4.4, 9, 11], [4.4, 5.4, 13, 14], [7.2, 1.9, 4, 5]]) {
+    for (const [lx, lz, i, d] of [[4.4, 5.4, 13, 14], [7.2, 1.9, 4, 5]]) {
       const l = new THREE.PointLight(0xfff0dc, i, d, 1.4);
       l.position.set(lx, y + H - 0.4, lz);
       ug.add(l);
@@ -609,9 +651,11 @@ export function buildAtrium(ctx) {
     r1205.relock = () => setLock(false);
 
     // Colliders inside.
-    solid(R_K, R.x0 - 0.3, R.z0, R.x0 + 0.08, ZL);
+    solid(R_K, R.x0 - 0.3, TZ0, R.x0 + 0.08, ZL);
     solid(R_K, R.x1 - 0.08, R.z0, R.x1 + 0.3, ZL);
-    solid(R_K, R.x0, R.z0 - 0.3, R.x1, R.z0 + 0.08);
+    solid(R_K, R_FX0, R.z0 - 0.3, R.x1, R.z0 + 0.08);
+    solid(R_K, R_FX0 - 0.06, TZ0, R_FX0 + 0.06, R.z0);
+    solid(R_K, R.x0, TZ0 - 0.3, R_FX0, TZ0 + 0.1); // the back wall
     solid(R_K, R_FX0 - W, R.z0, R_FX0 + W, OPEN0);
     solid(R_K, R_FX0 - W, OPEN1, R_FX0 + W, ZL);
     solid(R_K, R_FX1 - W, R.z0, R_FX1 + W, RD0);
