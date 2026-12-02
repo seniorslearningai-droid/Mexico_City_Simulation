@@ -82,7 +82,9 @@ const OUR_X = RIGHT_X[1]; // 602, in the U's plan
 // Room 1205: the middle door of the left gallery on floor 12 (in the U's
 // plan), across the well from 602's side.
 const R_K = 12;
-const R_DX = LEFT_X[1]; // its door's centre
+const R_DX = LEFT_X[1]; // its doors' centre
+const R_DW = 0.95; // the width of each of its two glass doors
+const R_DH = 2.4; // their height
 const WZ = uZ(ZR); // the wall the suite opens off, 9.15
 const R_FX0 = -2.2; // the entry hall between the pool (west) and the room (east)
 const R_FX1 = 0.0;
@@ -222,9 +224,9 @@ export function buildAtrium(ctx) {
   {
     const y = levelY(R_K);
     push('wall', boxGeo(X0, WB, ZL, XC, y, ZL + 0.02));
-    push('wall', boxGeo(X0, y, ZL, R_DX - 0.5, ROOF, ZL + 0.02));
-    push('wall', boxGeo(R_DX + 0.5, y, ZL, XC, ROOF, ZL + 0.02));
-    push('wall', boxGeo(R_DX - 0.5, y + 2.15, ZL, R_DX + 0.5, ROOF, ZL + 0.02));
+    push('wall', boxGeo(X0, y, ZL, R_DX - R_DW, ROOF, ZL + 0.02));
+    push('wall', boxGeo(R_DX + R_DW, y, ZL, XC, ROOF, ZL + 0.02));
+    push('wall', boxGeo(R_DX - R_DW, y + R_DH, ZL, R_DX + R_DW, ROOF, ZL + 0.02));
   }
   push('wall', boxGeo(X0, WB, ZR - 0.02, XC, 0, ZR));
   push('wall', boxGeo(X0, 0, ZR - 0.02, VX0, 2.85, ZR));
@@ -497,27 +499,45 @@ export function buildAtrium(ctx) {
       l.position.set(lx, y + H - 0.4, lz);
       ug.add(l);
     }
-    // Inside trim round the front door.
-    push('frame', boxGeo(R_DX - 0.6, y, ZL - 0.03, R_DX - 0.5, y + 2.3, ZL));
-    push('frame', boxGeo(R_DX + 0.5, y, ZL - 0.03, R_DX + 0.6, y + 2.3, ZL));
-    push('frame', boxGeo(R_DX - 0.5, y + 2.15, ZL - 0.03, R_DX + 0.5, y + 2.3, ZL));
-    // ...and outside, on the gallery.
-    push('frame', boxGeo(R_DX - 0.6, y, ZL + 0.02, R_DX - 0.5, y + 2.3, ZL + 0.05));
-    push('frame', boxGeo(R_DX + 0.5, y, ZL + 0.02, R_DX + 0.6, y + 2.3, ZL + 0.05));
-    push('frame', boxGeo(R_DX - 0.5, y + 2.15, ZL + 0.02, R_DX + 0.5, y + 2.3, ZL + 0.05));
-
-    // The door: hinged on its left (seen from the gallery), swinging inwards.
-    const hinge = new THREE.Group();
-    add(hinge, R_DX - 0.5, y, ZL + 0.015);
-    const leaf = new THREE.Mesh(boxGeo(0.005, 0, -0.025, 0.995, 2.14, 0.025), M.door);
-    leaf.userData.noShadow = true;
-    hinge.add(leaf);
-    for (const s of [-1, 1]) {
-      const h = new THREE.Mesh(boxGeo(0.82, 0.97, s * 0.025, 0.93, 1.03, s * 0.075), M.brass);
-      h.userData.noShadow = true;
-      hinge.add(h);
+    // Dark metal trim round the doorway, inside and out on the gallery.
+    for (const [z0, z1] of [[ZL - 0.03, ZL], [ZL + 0.02, ZL + 0.05]]) {
+      push('rail', boxGeo(R_DX - R_DW - 0.08, y, z0, R_DX - R_DW, y + R_DH + 0.1, z1));
+      push('rail', boxGeo(R_DX + R_DW, y, z0, R_DX + R_DW + 0.08, y + R_DH + 0.1, z1));
+      push('rail', boxGeo(R_DX - R_DW, y + R_DH, z0, R_DX + R_DW, y + R_DH + 0.1, z1));
     }
-    r1205.hinge = hinge;
+    // The name over the doors, on the gallery.
+    const sign = mesh(new THREE.PlaneGeometry(1.2, 0.26), plate('LOUNGE', 640, 140));
+    sign.position.set(R_DX, y + R_DH + 0.26, ZL + 0.06);
+
+    // Two big glass doors, hinged at the sides and meeting in the middle;
+    // they swing inwards.
+    M.doorGlass = std({ color: 0xb8d4dc, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, depthWrite: false });
+    const leafOf = (dir) => {
+      const g = new THREE.Group();
+      const part = (x0, y0, z0, x1, y1, z1, m) => {
+        const o = new THREE.Mesh(boxGeo(Math.min(dir * x0, dir * x1), y0, Math.min(z0, z1), Math.max(dir * x0, dir * x1), y1, Math.max(z0, z1)), m);
+        o.userData.noShadow = true;
+        g.add(o);
+      };
+      part(0.005, 0, -0.025, 0.07, R_DH - 0.01, 0.025, M.rail); // the stiles
+      part(R_DW - 0.07, 0, -0.025, R_DW - 0.005, R_DH - 0.01, 0.025, M.rail);
+      part(0.07, 0, -0.025, R_DW - 0.07, 0.14, 0.025, M.rail); // the rails
+      part(0.07, R_DH - 0.08, -0.025, R_DW - 0.07, R_DH - 0.01, 0.025, M.rail);
+      part(0.07, 0.14, -0.008, R_DW - 0.07, R_DH - 0.08, 0.008, M.doorGlass);
+      for (const s of [-1, 1]) {
+        part(R_DW - 0.2, 0.65, s * 0.045, R_DW - 0.17, 1.55, s * 0.06, M.steel); // long bar handles
+        for (const hy of [0.75, 1.45]) part(R_DW - 0.195, hy, s * 0.025, R_DW - 0.175, hy + 0.03, s * 0.045, M.steel);
+      }
+      return g;
+    };
+    const hinges = [-1, 1].map((side) => {
+      const h = new THREE.Group();
+      h.add(leafOf(-side));
+      add(h, R_DX + side * R_DW, y, ZL + 0.015);
+      return h;
+    });
+    r1205.hinges = hinges;
+    r1205.hinge = hinges[0];
     // The electronic lock beside it: a keypad with a light.
     const padTex = plateTex('', 128, 192, '#1a1c20');
     {
@@ -539,7 +559,7 @@ export function buildAtrium(ctx) {
       }
       padTex.needsUpdate = true;
     }
-    const PX = R_DX + 0.85;
+    const PX = R_DX + R_DW + 0.3;
     push('dark', boxGeo(PX - 0.08, y + 0.92, ZL + 0.02, PX + 0.08, y + 1.2, ZL + 0.045));
     const pad = mesh(new THREE.PlaneGeometry(0.13, 0.195), new THREE.MeshBasicMaterial({ map: padTex, toneMapped: false }));
     pad.position.set(PX, y + 1.05, ZL + 0.047);
@@ -571,20 +591,21 @@ export function buildAtrium(ctx) {
         setTimeout(openDoor, 450);
       },
     });
-    interact(hinge, {
+    const doorSpec = {
       label: (h) => {
         if (h.distance > 2.8) return null;
-        if (r1205.target) return 'Close the door';
+        if (r1205.target) return 'Close the doors';
         const inside = uZ(ctx.player().pos.z) < ZL;
-        return inside || r1205.unlocked ? 'Open the door' : 'Room 1205 (electronic lock)';
+        return inside || r1205.unlocked ? 'Open the doors' : 'Lounge (electronic lock)';
       },
       act: () => {
         if (r1205.target) return closeDoor();
         const inside = uZ(ctx.player().pos.z) < ZL;
         if (inside || r1205.unlocked) return openDoor();
-        ctx.toast('Room 1205 has an electronic lock — tap the keypad beside the door.', 3200);
+        ctx.toast('The lounge has an electronic lock — tap the keypad beside the doors.', 3200);
       },
-    });
+    };
+    for (const h of hinges) interact(h, doorSpec);
     r1205.relock = () => setLock(false);
 
     // Colliders inside.
@@ -602,16 +623,17 @@ export function buildAtrium(ctx) {
   // The door blocks the doorway while it's shut, and its open leaf the wall
   // beside it.
   const uBox = (x0, z0, x1, z1) => ({ x0: uX(x1), z0: uZ(z1), x1: uX(x0), z1: uZ(z0), off: true });
-  const r1205Shut = uBox(R_DX - 0.5, ZL - 0.06, R_DX + 0.5, ZL + 0.1);
-  const r1205Leaf = uBox(R_DX - 0.62, ZL - 1.05, R_DX - 0.42, ZL - 0.05);
+  const r1205Shut = uBox(R_DX - R_DW, ZL - 0.06, R_DX + R_DW, ZL + 0.1);
+  const r1205Leaf = uBox(R_DX - R_DW - 0.1, ZL - R_DW - 0.05, R_DX - R_DW + 0.1, ZL - 0.05);
+  const r1205Leaf2 = uBox(R_DX + R_DW - 0.1, ZL - R_DW - 0.05, R_DX + R_DW + 0.1, ZL - 0.05);
   inU = false;
 
   // ======================= colliders for the gallery floors =======================
   inU = true;
   for (const key of ['gal', 6, 1, R_K]) {
     if (key === R_K) {
-      solid(R_K, X0, 9.0, R_DX - 0.5, ZL + 0.08);
-      solid(R_K, R_DX + 0.5, 9.0, XC, ZL + 0.08);
+      solid(R_K, X0, 9.0, R_DX - R_DW, ZL + 0.08);
+      solid(R_K, R_DX + R_DW, 9.0, XC, ZL + 0.08);
     } else solid(key, X0, 9.0, XC, ZL + 0.08);
     if (key === 6) {
       solid(6, X0, ZR - 0.08, VX0, ZR + 0.15);
@@ -811,14 +833,19 @@ export function buildAtrium(ctx) {
     solid(R_K, XE - 0.62, 2.3, XE, 2.8);
     solid(R_K, BX, 0.98, BX + 0.64, 2.02);
 
-    // --- the lounge: two couches round a coffee table ---
-    const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), std({ map: T.rug(), roughness: 1 })), 1.75, y + 0.008, 2.35);
-    rug.rotation.x = -Math.PI / 2;
-    sofa(1.8, y, 0.8, 0, M.sofa, R_K, null, null);
-    sofa(0.53, y, 2.95, Math.PI / 2, M.sofa2, R_K, null, null);
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.6), M.wood), 1.9, y + 0.4, 2.4);
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.37, 0.5), M.dark), 1.9, y + 0.185, 2.4);
-    solid(R_K, 1.38, 2.08, 2.42, 2.72);
+    // --- the lounge: two couches facing each other across a coffee table,
+    // each on its own rug (the far one is across the table from the pool table) ---
+    const LX = 4.6;
+    const LZ = 5.3;
+    for (const [rz, map] of [[LZ - 0.95, T.rug()], [LZ + 0.95, T.sarape()]]) {
+      const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.5), std({ map, roughness: 1 })), LX, y + 0.008, rz);
+      rug.rotation.x = -Math.PI / 2;
+    }
+    sofa(LX, y, LZ - 1.15, 0, M.sofa, R_K, null, null);
+    sofa(LX, y, LZ + 1.15, Math.PI, M.sofa2, R_K, null, null);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.6), M.wood), LX, y + 0.4, LZ);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.37, 0.5), M.dark), LX, y + 0.185, LZ);
+    solid(R_K, LX - 0.57, LZ - 0.32, LX + 0.57, LZ + 0.32);
 
     // --- two tables with chairs ---
     function chair(x, z, yaw) {
@@ -849,8 +876,8 @@ export function buildAtrium(ctx) {
     }
 
     // --- the pool table ---
-    const PX = 5.0;
-    const PZ = 5.3;
+    const PX = 2.6;
+    const PZ = 1.95;
     const FW = 1.12; // half the felt's length and width
     const FD = 0.56;
     push('wood', boxGeo(PX - 1.27, y + 0.62, PZ - 0.71, PX + 1.27, y + 0.78, PZ + 0.71));
@@ -1271,7 +1298,7 @@ export function buildAtrium(ctx) {
     if (k === 0) ctx.toast('The lobby. Say hola at reception, or go out the front doors and down the steps to Reforma.', 5000);
     else if (k === 1) ctx.toast('The courtyard at the bottom of the well: couches, a fountain, and the sky far above.', 4500);
     else if (k === OUR_K) ctx.toast('Floor 6. Suite 602 is the middle door on your left as you step out.', 3200);
-    else if (k === R_K) ctx.toast('Floor 12, the top floor. Every door is locked… except maybe 1205, which has an electronic lock.', 4200);
+    else if (k === R_K) ctx.toast('Floor 12, the top floor. Every door is locked… except the lounge, behind the glass doors.', 4200);
     else ctx.toast(`Floor ${k}. Nothing to do here but wander — every door is locked.`, 3200);
   }
   async function call() {
@@ -1347,7 +1374,7 @@ export function buildAtrium(ctx) {
       pr.userData.num = num;
       pr.position.set(x, opens ? FAR : y + 1.075, side === 'L' ? ZL + 0.08 : ZR - 0.08);
       pl.material.map.redraw(num);
-      pl.position.set(side === 'L' ? x + 0.85 : x - 0.85, y + 1.55, side === 'L' ? ZL + 0.025 : ZR - 0.025);
+      pl.position.set(side === 'L' ? x + 0.85 : x - 0.85, opens ? FAR : y + 1.55, side === 'L' ? ZL + 0.025 : ZR - 0.025);
       pl.rotation.y = side === 'L' ? 0 : Math.PI;
     });
     lift2.position.set(XC - 0.08, gallery ? y + 1.1 : FAR, LIFT2_Z);
@@ -1467,10 +1494,12 @@ export function buildAtrium(ctx) {
     {
       const was = r1205.open;
       r1205.open += (r1205.target - r1205.open) * (1 - Math.exp(-dt * 4));
-      r1205.hinge.rotation.y = r1205.open * 1.62;
+      r1205.hinges[0].rotation.y = r1205.open * 1.62;
+      r1205.hinges[1].rotation.y = -r1205.open * 1.62;
       const here = state.level === R_K;
       r1205Shut.off = !here || r1205.open > 0.6;
       r1205Leaf.off = !here || r1205.open < 0.6;
+      r1205Leaf2.off = r1205Leaf.off;
       if (r1205.target === 0 && was > 0.02 && r1205.open <= 0.02 && r1205.unlocked) r1205.relock();
       if (api.poolWater) api.poolWater.position.y = levelY(R_K) - 0.14 + Math.sin(t * 1.3) * 0.006;
     }
@@ -1490,7 +1519,7 @@ export function buildAtrium(ctx) {
 
   Object.assign(api, {
     group,
-    colliders: [...keyed.map(([, c]) => c), ...cabCols, doorCol, r1205Shut, r1205Leaf],
+    colliders: [...keyed.map(([, c]) => c), ...cabCols, doorCol, r1205Shut, r1205Leaf, r1205Leaf2],
     r1205,
     state,
     lift,
