@@ -89,7 +89,7 @@ const WZ = uZ(ZR); // the wall the suite opens off, 9.15
 const R_FX0 = -2.2; // the entry hall between the pool (west) and the room (east)
 const R_FX1 = 0.0;
 const R_FZ = 5.5; // the end of the entry hall
-const POOL = { x0: -8.6, x1: -3.6, z0: 1.4, z1: 7.4 };
+const POOL = { x0: -8.6, x1: -5.0, z0: 1.4, z1: 7.4 }; // with a wide deck on the entry side for tables
 
 // Where elevator 1's cab stands on each floor, in the world (its door
 // threshold). In the lobby it faces -x; on the galleries, turned with the U, +x.
@@ -414,8 +414,8 @@ export function buildAtrium(ctx) {
     M.ledGreen = new THREE.MeshBasicMaterial({ color: 0x2aff6a, toneMapped: false });
     // The shell: outer walls 2 cm inside the building's hole, and a ceiling
     // over the entry hall and the lounge. The pool terrace (x0 .. tx) is open
-    // to the sky, with walls up to the roof all round, and runs back to the
-    // rear of the hotel (tz).
+    // to the sky, with walls up to the roof on either side, and runs back to
+    // the rear of the hotel (tz), where there's a low glass wall.
     const TZ0 = R.tz;
     push('wall', boxGeo(R.x0, y - 0.3, TZ0, R.x0 + 0.02, ROOF, ZL));
     push('wall', boxGeo(R.x1 - 0.02, y - 0.3, R.z0, R.x1, y + H, ZL));
@@ -423,7 +423,7 @@ export function buildAtrium(ctx) {
     push('white', boxGeo(R_FX0 - 0.06, y + H, R.z0, R.x1, y + H + 0.1, ZL));
     push('wall', boxGeo(R_FX0 - 0.06, y - 0.3, TZ0, R_FX0 + 0.06, ROOF, R.z0));
     push('wall', boxGeo(R_FX0 - 0.06, y + H, R.z0, R_FX0 + 0.06, ROOF, ZL));
-    push('wall', boxGeo(R.x0, y - 0.3, TZ0, R_FX0 - 0.06, ROOF, TZ0 + 0.02));
+    push('slab', boxGeo(R.x0, R.y0, TZ0, R_FX0 - 0.06, y - 0.3, TZ0 + 0.3)); // under the deck's edge
     // Floors: tiles round the pool, marble in the entry hall, wood in the room.
     const { x0: px0, x1: px1, z0: pz0, z1: pz1 } = POOL;
     push('deckTile', boxGeo(R.x0, y - 0.3, TZ0, R_FX0, y, pz0));
@@ -446,13 +446,16 @@ export function buildAtrium(ctx) {
       [px0 - 0.25, pz0, px0, pz1],
       [px1, pz0, px1 + 0.25, pz1],
     ]) push('white', boxGeo(a, y, b, c, y + 0.04, d));
-    // A band of Talavera tiles along the terrace's west and back walls, and
-    // a white coping along the tops of its walls.
+    // A band of Talavera tiles along the terrace's west wall, and a white
+    // coping along the tops of its side walls.
     push('tile', boxGeo(R.x0 + 0.02, y, TZ0 + 0.02, R.x0 + 0.03, y + 1.2, ZL));
-    push('tile', boxGeo(R.x0 + 0.03, y, TZ0 + 0.02, R_FX0 - 0.06, y + 1.2, TZ0 + 0.03));
-    push('white', boxGeo(R.x0 - 0.05, ROOF, TZ0 - 0.05, R.x0 + 0.1, ROOF + 0.08, ZL));
-    push('white', boxGeo(R.x0 - 0.05, ROOF, TZ0 - 0.05, R_FX0 + 0.1, ROOF + 0.08, TZ0 + 0.1));
-    push('white', boxGeo(R_FX0 - 0.1, ROOF, TZ0 - 0.05, R_FX0 + 0.1, ROOF + 0.08, ZL));
+    push('white', boxGeo(R.x0 - 0.05, ROOF, TZ0, R.x0 + 0.1, ROOF + 0.08, ZL));
+    push('white', boxGeo(R_FX0 - 0.1, ROOF, TZ0, R_FX0 + 0.1, ROOF + 0.08, ZL));
+    // The low glass wall at the back: a stone curb, glass panes, a rail on top.
+    push('white', boxGeo(R.x0 + 0.02, y, TZ0, R_FX0 - 0.06, y + 0.12, TZ0 + 0.14));
+    push('glass', boxGeo(R.x0 + 0.02, y + 0.12, TZ0 + 0.06, R_FX0 - 0.06, y + 1.1, TZ0 + 0.08));
+    push('rail', boxGeo(R.x0 + 0.02, y + 1.08, TZ0 + 0.03, R_FX0 - 0.06, y + 1.14, TZ0 + 0.11));
+    for (let x = R.x0 + 1.25; x < R_FX0 - 0.3; x += 1.25) push('rail', boxGeo(x - 0.025, y + 0.12, TZ0 + 0.045, x + 0.025, y + 1.08, TZ0 + 0.095));
     // Sun loungers along the back of the pool, facing it, with umbrellas.
     M.canvas = std({ color: 0xf2efe6, roughness: 0.9, side: THREE.DoubleSide });
     const lounger = (lx, lz) => {
@@ -655,7 +658,7 @@ export function buildAtrium(ctx) {
     solid(R_K, R.x1 - 0.08, R.z0, R.x1 + 0.3, ZL);
     solid(R_K, R_FX0, R.z0 - 0.3, R.x1, R.z0 + 0.08);
     solid(R_K, R_FX0 - 0.06, TZ0, R_FX0 + 0.06, R.z0);
-    solid(R_K, R.x0, TZ0 - 0.3, R_FX0, TZ0 + 0.1); // the back wall
+    solid(R_K, R.x0, TZ0 - 0.3, R_FX0, TZ0 + 0.18); // the glass wall
     solid(R_K, R_FX0 - W, R.z0, R_FX0 + W, OPEN0);
     solid(R_K, R_FX0 - W, OPEN1, R_FX0 + W, ZL);
     solid(R_K, R_FX1 - W, R.z0, R_FX1 + W, RD0);
@@ -907,6 +910,16 @@ export function buildAtrium(ctx) {
       add(g, x, y, z);
       seat(g, x, y, z, yaw, null, null, 'Sit at the table');
       round(R_K, x, z, 0.24);
+    }
+    // Two little tables with chairs on the pool deck, between the entry and the water.
+    for (const cz of [2.3, 4.7]) {
+      const cx = -3.45;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 24), M.white), cx, y + 0.72, cz);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 10), M.steel), cx, y + 0.35, cz);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 20), M.steel), cx, y + 0.015, cz);
+      round(R_K, cx, cz, 0.42);
+      chair(cx - 0.68, cz, Math.PI / 2);
+      chair(cx + 0.68, cz, -Math.PI / 2);
     }
     for (const [cx, cz] of [[2.2, 6.0], [7.7, 6.7]]) {
       add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.9), M.wood), cx, y + 0.74, cz);

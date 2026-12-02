@@ -114,7 +114,7 @@ the street doors.
 
 | Floor | What's there |
 | --- | --- |
-| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) — except the **lounge** (room 1205), across the well from 602's side, behind two big glass doors: tap its electronic lock to open them, with an open-air pool terrace on the left inside (open to the sky, with sun loungers, umbrellas and palms) and, on the right, a lounge with a kitchen, a bathroom in the far corner, two couches facing each other across a coffee table (each on its own rug), two tables with chairs and a pool table (break, then rack them up again) |
+| 7-12 | Galleries round the well; nothing to do but wander, and every door is locked (12 is the top floor, with the roof above it) — except the **lounge** (room 1205), across the well from 602's side, behind two big glass doors: tap its electronic lock to open them, with an open-air pool terrace on the left inside (open to the sky, with sun loungers, umbrellas, palms, two little tables with chairs on the deck by the entrance, and a low glass wall at the back) and, on the right, a lounge with a kitchen, a bathroom in the far corner, two couches facing each other across a coffee table (each on its own rug), two tables with chairs and a pool table (break, then rack them up again) |
 | 6 | Your floor, with Suite 602 |
 | 2-5 | Galleries round the well, all doors locked |
 | 1 | The **courtyard** at the bottom of the well: couches to rest on, a fountain and palms, with every floor rising to the sky above |
