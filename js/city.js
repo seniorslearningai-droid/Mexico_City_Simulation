@@ -211,6 +211,31 @@ export function buildWorld(scene) {
       building(x0, HOTEL_FRONT - 1 - r() * 2, x0 + w, 40, h, hex);
     }
   }
+  // Behind the hotel: a back street, then blocks of low and mid-rise
+  // buildings with water tanks on their roofs (the view from the pool
+  // terrace on floor 12). Their own random stream keeps the rest of the city
+  // as it was.
+  {
+    const rb = T.rng(808);
+    for (let bz = 44; bz < 420; bz += 26) {
+      for (let bx = -640; bx < 640; bx += 26) {
+        const colIdx = Math.round((bx + 640) / 26);
+        if (colIdx % 6 === 0) continue; // cross streets
+        if (rb() < 0.08) continue;
+        const w = 12 + rb() * 11;
+        const d = 12 + rb() * 11;
+        const near = bz < 100 && Math.abs(bx) < 120;
+        let h = near ? 14 + rb() * 30 : 10 + rb() * 26;
+        if (rb() < 0.07) h += 30 + rb() * 45;
+        const glassy = h > 55 && rb() < 0.6;
+        const hex = glassy ? glassTints[Math.floor(rb() * glassTints.length)] : palette[Math.floor(rb() * palette.length)];
+        const x0 = bx + rb() * (26 - w);
+        const z0 = bz + rb() * (26 - d);
+        building(x0, z0, x0 + w, z0 + d, h, hex);
+        if (h < 40 && rb() < 0.6) rooftops.push([x0 + 2 + rb() * (w - 4), GROUND + h, z0 + 2 + rb() * (d - 4)]);
+      }
+    }
+  }
   // Landmark towers along Reforma.
   building(-262, -95, -226, -60, 236, 0x6f8fb0);
   building(-120, -92, -92, -62, 150, 0x7f9bb8);
