@@ -117,7 +117,7 @@ const FOREST_TASKS = [
   ['forestSnow', 'Read about the snow leopard'],
   ['forestBlack', 'Find the black bear'],
   ['forestNight', 'Go inside the Nocturnario'],
-  ['forestOwl', 'Read about the owl'],
+  ['forestOwl', 'Read about the barn owl'],
   ['forestPhoto', 'Take a tiger photo'],
 ];
 

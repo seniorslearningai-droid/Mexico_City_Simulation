@@ -262,7 +262,9 @@ and [the museum’s floor plan](https://lugares.inah.gob.mx/images/museos/planos
 
 Follow the shaded loop past the tiger, maned wolf, deer, gray fox, bears,
 Canadian wolves, raccoon dogs, macaques, margay, and snow leopard. Visit
-the Nocturnario to see an owl, read the bilingual enclosure signs, and take
+the Nocturnario to see three owls (barn, great horned and burrowing), an owl
+monkey, a slow loris and a Mexican red-knee tarantula, read the bilingual
+enclosure signs, and take
 a Bengal tiger photo. There are eight checklist activities.
 
 ## Chapultepec Zoo tropical forest

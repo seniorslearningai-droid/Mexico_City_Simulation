@@ -14,7 +14,12 @@ export const FOREST_ANIMALS = {
   tigrillo: { es: 'Tigrillo', en: 'Margay', type: 'cat', coat: 0xb48253, pale: 0xe3c5a0, mark: 0x402a23, size: 0.58, pattern: 'rosette', fact: 'Look for the long tail and spots. The margay uses its tail for balance as it moves among branches.' },
   snow: { es: 'Leopardo de las nieves', en: 'Snow leopard', type: 'cat', coat: 0xa8a7a4, pale: 0xe1ded3, mark: 0x555353, size: 1.19, pattern: 'rosette', task: 'forestSnow', fact: 'Look for the wide paws, gray rosettes, and long, thick tail of this mountain cat.' },
   black: { es: 'Oso negro', en: 'Black bear', type: 'bear', coat: 0x363435, pale: 0x9e7955, mark: 0x1f1c1c, size: 1.19, task: 'forestBlack', fact: 'The black bear has comparatively upright ears. Look for the lighter fur around its muzzle.' },
-  owl: { es: 'Lechuza', en: 'Owl', type: 'owl', coat: 0xa5794c, pale: 0xeee2ce, mark: 0x5c3b30, size: 0.77, task: 'forestOwl', fact: 'The pale facial disc frames the owl’s large eyes. Watch it turn its head on the perch.' },
+  owl: { es: 'Lechuza de campanario', en: 'Barn owl', type: 'owl', coat: 0xa5794c, pale: 0xeee2ce, mark: 0x5c3b30, size: 0.77, task: 'forestOwl', fact: 'The pale, heart-shaped facial disc funnels sound to the barn owl’s ears, so it can hunt mice in total darkness. Watch it turn its head on the perch.' },
+  hornedOwl: { es: 'Búho cornudo', en: 'Great horned owl', type: 'owl', coat: 0x7d6047, pale: 0xe6d7bd, mark: 0x3e3026, face: 0xc58e57, iris: 0xf2b42c, tufts: true, size: 1.0, fact: 'Those feather tufts aren’t ears: its real ears are hidden at the sides of its face. Like all owls, it can turn its head about 270 degrees.' },
+  burrowingOwl: { es: 'Tecolote llanero', en: 'Burrowing owl', type: 'owl', coat: 0x8f6c49, pale: 0xf3ecdc, mark: 0x5a4330, face: 0xa98763, iris: 0xf5cf3a, brows: true, legs: true, size: 0.5, fact: 'Unlike most owls, it lives underground in burrows dug by prairie dogs and ground squirrels. Look for its long legs and white eyebrows.' },
+  owlMonkey: { es: 'Mono nocturno', en: 'Owl monkey', type: 'monkey', coat: 0x7c7266, pale: 0xc9a77c, mark: 0xe9e1d2, size: 0.55, eyes: 2.0, stripe: 0x2e2622, longTail: true, fact: 'The only truly nocturnal monkey. Its huge eyes gather moonlight, and pairs stay together for life — the father carries the babies.' },
+  loris: { es: 'Loris perezoso', en: 'Slow loris', type: 'monkey', coat: 0xae8a63, pale: 0xe6d3b2, mark: 0xdcc7a4, size: 0.5, eyes: 1.8, ring: 0x4b3122, stripe: 0xf2ead8, noTail: true, fact: 'It creeps slowly and silently along branches. The slow loris is one of the very few venomous mammals: the venom comes from a gland on its elbow.' },
+  tarantula: { es: 'Tarántula de rodillas rojas', en: 'Mexican red-knee tarantula', type: 'spider', coat: 0x2b2420, pale: 0xe0662c, mark: 0x3a2f29, size: 0.45, fact: 'Native to Mexico’s Pacific coast — look for the orange-red bands on its knees. When it feels threatened it flicks itchy hairs off its abdomen instead of biting.' },
 };
 
 const ovalGeo = new THREE.SphereGeometry(1, 16, 11);
@@ -52,21 +57,62 @@ export function makeForestAnimal(parent, species, scale = 1, antlers = true) {
   const root = node(parent, 0, 0, 0);
   root.scale.setScalar(size * scale);
   if (type === 'owl') {
-    piece(root, body, 0, 0.46, 0, 0.22, 0.36, 0.21);
-    piece(root, marking, 0, 0.20, -0.19, 0.10, 0.20, 0.067).rotation.x = -0.37;
-    for (const side of [-1, 1]) {
-      piece(root, marking, side * 0.18, 0.43, -0.06, 0.09, 0.29, 0.14).rotation.z = side * 0.14;
-      piece(root, marking, side * 0.1, 0.071, 0.08, 0.05, 0.039, 0.11);
+    // Long-legged owls (the burrowing owl) stand taller off the ground.
+    const lift = species.legs ? 0.34 : 0;
+    if (species.legs) {
+      for (const side of [-1, 1]) piece(root, light, side * 0.09, lift * 0.5, 0.02, 0.028, lift * 0.55, 0.028);
     }
-    const head = node(root, 0, 0.76, 0.035);
-    piece(head, body, 0, 0, 0, 0.247, 0.218, 0.194);
+    const o = node(root, 0, lift, 0);
+    piece(o, body, 0, 0.46, 0, 0.22, 0.36, 0.21);
+    piece(o, species.legs ? light : marking, 0, 0.20, -0.19, 0.10, 0.20, 0.067).rotation.x = -0.37;
+    if (species.legs) piece(o, light, 0, 0.36, 0.12, 0.15, 0.24, 0.1);
     for (const side of [-1, 1]) {
-      piece(head, light, side * 0.077, 0.003, 0.144, 0.143, 0.176, 0.067).rotation.z = side * 0.34;
-      piece(head, black, side * 0.088, 0.036, 0.201, 0.041, 0.044, 0.016);
+      piece(o, marking, side * 0.18, 0.43, -0.06, 0.09, 0.29, 0.14).rotation.z = side * 0.14;
+      piece(o, marking, side * 0.1, 0.071, 0.08, 0.05, 0.039, 0.11);
+    }
+    const head = node(o, 0, 0.76, 0.035);
+    piece(head, body, 0, 0, 0, 0.247, 0.218, 0.194);
+    const face = species.face ? material(species.face) : light;
+    const iris = species.iris ? material(species.iris) : null;
+    for (const side of [-1, 1]) {
+      piece(head, face, side * 0.077, 0.003, 0.144, 0.143, 0.176, 0.067).rotation.z = side * 0.34;
+      if (iris) {
+        piece(head, iris, side * 0.088, 0.036, 0.197, 0.052, 0.054, 0.018);
+        piece(head, black, side * 0.088, 0.036, 0.206, 0.026, 0.028, 0.014);
+      } else piece(head, black, side * 0.088, 0.036, 0.201, 0.041, 0.044, 0.016);
       piece(head, reflection, side * 0.088 + 0.012, 0.05, 0.213, 0.011, 0.011, 0.007);
+      if (species.tufts) piece(head, body, side * 0.15, 0.21, -0.01, 0.045, 0.13, 0.04).rotation.z = -side * 0.38;
+      if (species.brows) piece(head, light, side * 0.085, 0.098, 0.19, 0.075, 0.022, 0.03).rotation.z = -side * 0.18;
     }
     piece(head, marking, 0, -0.061, 0.198, 0.035, 0.075, 0.035);
     return { root, head, tail: null, legs: [], stationary: true };
+  }
+
+  if (type === 'spider') {
+    // A tarantula: abdomen, cephalothorax (its "head", which barely moves),
+    // and eight hairy legs with coloured knee bands.
+    const knee = light;
+    piece(root, body, 0, 0.12, -0.2, 0.13, 0.11, 0.15);
+    const head = node(root, 0, 0.11, 0.03);
+    piece(head, marking, 0, 0, 0, 0.1, 0.055, 0.11);
+    piece(head, knee, 0, 0.045, 0.0, 0.06, 0.014, 0.06);
+    piece(head, black, 0, 0.055, 0.06, 0.02, 0.012, 0.014);
+    for (const side of [-1, 1]) {
+      piece(head, marking, side * 0.035, -0.02, 0.115, 0.03, 0.035, 0.04);
+      curve(head, marking, [[side * 0.05, 0, 0.08], [side * 0.085, 0.02, 0.16], [side * 0.09, -0.07, 0.23]], 0.016, 6);
+      [0.55, 0.18, -0.22, -0.62].forEach((a, i) => {
+        const dx = side * Math.cos(a);
+        const dz = Math.sin(a);
+        const bx = side * 0.07;
+        const bz = 0.07 - i * 0.03;
+        const kx = bx + dx * 0.17;
+        const kz = bz + dz * 0.17;
+        curve(root, marking, [[bx, 0.11, bz], [bx + dx * 0.08, 0.18, bz + dz * 0.08], [kx, 0.21, kz],
+          [bx + dx * 0.28, 0.1, bz + dz * 0.28], [bx + dx * 0.36, 0.0, bz + dz * 0.36]], 0.019, 8);
+        piece(root, knee, kx, 0.21, kz, 0.026, 0.024, 0.026);
+      });
+    }
+    return { root, head, tail: null, legs: [], stationary: true, turn: 0.12 };
   }
 
   const isBear = type === 'bear';
@@ -94,17 +140,21 @@ export function makeForestAnimal(parent, species, scale = 1, antlers = true) {
   if (isMonkey) {
     piece(head, marking, 0, -0.008, 0.226, 0.162, 0.156, 0.079);
     piece(head, marking, 0, -0.12, 0.252, 0.113, 0.078, 0.077);
+    if (species.stripe) piece(head, material(species.stripe), 0, 0.09, 0.27, 0.022, 0.1, 0.03);
   } else {
     const muzzle = isCat ? 0.24 : isBear ? 0.30 : 0.32;
     piece(head, light, 0, -faceW * 0.42, muzzle, faceW * 0.70, faceW * 0.51, 0.142);
     piece(head, black, 0, -faceW * 0.35, muzzle + 0.121, faceW * 0.41, 0.046, 0.053);
   }
   for (const side of [-1, 1]) {
-    const eyeZ = isMonkey ? 0.290 : faceW * 0.74 + 0.067;
+    const e = species.eyes || 1;
+    const eyeZ = isMonkey ? 0.290 + (e - 1) * 0.012 : faceW * 0.74 + 0.067;
+    const eyeX = faceW * (isMonkey && e > 1 ? 0.5 : 0.63) * side;
     if (species.mask) piece(head, marking, side * 0.115, 0.022, 0.192, 0.105, 0.087, 0.046);
     if (isCat) piece(head, light, side * faceW * 0.53, -0.049, 0.193, 0.113, 0.076, 0.074);
-    piece(head, black, faceW * 0.63 * side, faceW * 0.19, eyeZ, 0.030, 0.029, 0.019);
-    piece(head, reflection, faceW * 0.63 * side + 0.008, faceW * 0.19 + 0.009, eyeZ + 0.013, 0.007, 0.007, 0.005);
+    if (species.ring) piece(head, material(species.ring), eyeX, faceW * 0.19, eyeZ - 0.012, 0.03 * e * 1.6, 0.029 * e * 1.8, 0.02);
+    piece(head, black, eyeX, faceW * 0.19, eyeZ, 0.030 * e, 0.029 * e, 0.019);
+    piece(head, reflection, eyeX + 0.008 * e, faceW * 0.19 + 0.009 * e, eyeZ + 0.013 * e, 0.007 * e, 0.007 * e, 0.005);
     if (isBear || isCat || isMonkey || species.mask) {
       const earY = isMonkey ? 0.004 : faceW * 0.86;
       const earX = side * faceW * (isMonkey ? 1.0 : 0.78);
@@ -154,7 +204,11 @@ export function makeForestAnimal(parent, species, scale = 1, antlers = true) {
     for (const [i, y] of [[0, -0.128], [1, -0.135], [2, -0.091], [3, 0.02]]) {
       piece(tail, marking, 0.062 + i * 0.044, y, -0.32 - i * 0.205, tailRadius * 1.06, 0.052, 0.039);
     }
-  } else {
+  } else if (species.longTail) {
+    // A long tail hanging down from the branch.
+    curve(tail, body, [[0, 0, 0], [0, -0.18, -0.16], [0, -0.55, -0.15], [0.03, -0.95, -0.06]], 0.045);
+    piece(tail, black, 0.03, -0.95, -0.06, 0.05, 0.12, 0.05);
+  } else if (!species.noTail) {
     piece(tail, isDeer ? light : body, 0, -tailLength * 0.20, -tailLength * 0.40,
       isBear ? 0.083 : 0.11, 0.088, tailLength * 0.57).rotation.x = -0.35;
     if (type === 'canine') piece(tail, marking, 0, -tailLength * 0.25, -tailLength * 0.82, 0.072, 0.067, 0.12);

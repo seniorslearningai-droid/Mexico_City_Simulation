@@ -235,7 +235,8 @@ export function buildForest(ctx) {
     }
   }
 
-  // Nocturnario: a walk-in building with a dim, glazed owl enclosure.
+  // Nocturnario: a walk-in building with a dim, glazed enclosure of night
+  // animals (three owls and two night primates), and a tarantula terrarium.
   const houseX = -20;
   const houseZ = -30.2;
   const houseW = 9.4;
@@ -263,7 +264,7 @@ export function buildForest(ctx) {
   box(group, nightWall, 2.8, 0.12, 6.63, west + 1.55, 2.64, houseZ);
   const windowX = west + 2.98;
   mesh(group, new THREE.PlaneGeometry(6.58, 1.84), glass, windowX, 1.67, houseZ).rotation.y = Math.PI / 2;
-  for (const dz of [-3.28, 0, 3.28]) box(group, timber, 0.07, 1.94, 0.08, windowX, 1.67, houseZ + dz);
+  for (const dz of [-3.28, 3.28]) box(group, timber, 0.07, 1.94, 0.08, windowX, 1.67, houseZ + dz);
   block(west, windowX + 0.07, houseZ - 3.34, houseZ + 3.34);
   for (const dz of [-2.6, 2.6]) {
     box(group, lamp, 0.34, 0.055, 0.20, houseX + 1.2, 3.15, houseZ + dz);
@@ -273,8 +274,58 @@ export function buildForest(ctx) {
   const perch = cylinder(group, timber, 0.055, 0.08, 3.0, perchX, 1.19, houseZ, 9);
   perch.rotation.x = Math.PI * 0.5;
   cylinder(group, timber, 0.10, 0.15, 1.20, perchX, 0.61, houseZ + 0.65);
-  actors.push({ ...makeForestAnimal(group, FOREST_ANIMALS.owl), x: perchX, y: 1.27, z: houseZ - 0.62, phase: 0.7, yaw: Math.PI / 2 });
-  postSign('LECHUZA', 'Owl', windowX + 0.39, houseZ - 0.85, Math.PI / 2, exhibitInfo(FOREST_ANIMALS.owl), 1.35, '#444c57');
+  const ledge = 0.735; // the enclosure's floor
+  const A = FOREST_ANIMALS;
+  actors.push({ ...makeForestAnimal(group, A.owl), x: perchX, y: 1.27, z: houseZ - 1.2, phase: 0.7, yaw: Math.PI / 2 });
+  actors.push({ ...makeForestAnimal(group, A.hornedOwl), x: perchX, y: 1.27, z: houseZ + 0.12, phase: 2.9, yaw: Math.PI / 2 });
+  // The burrowing owl stands by its burrow on the ground.
+  const burrowX = west + 2.05;
+  ellipsoid(group, boulder, soil, burrowX - 0.25, ledge, houseZ - 2.85, 0.55, 0.22, 0.45);
+  ellipsoid(group, crown, dark, burrowX - 0.2, ledge + 0.06, houseZ - 2.62, 0.17, 0.12, 0.06);
+  actors.push({ ...makeForestAnimal(group, A.burrowingOwl), x: burrowX + 0.35, y: ledge, z: houseZ - 2.95, phase: 4.1, yaw: Math.PI / 2 });
+  // A high branch for the night primates.
+  const branchX = west + 1.85;
+  const branchY = 1.72;
+  const branch = cylinder(group, timber, 0.06, 0.07, 2.5, branchX, branchY, houseZ + 2.05, 9);
+  branch.rotation.x = Math.PI * 0.5;
+  for (const dz of [1.05, 3.0]) cylinder(group, timber, 0.07, 0.1, branchY - ledge, branchX, (branchY + ledge) / 2, houseZ + dz);
+  actors.push({ ...makeForestAnimal(group, A.owlMonkey), x: branchX, y: branchY + 0.06, z: houseZ + 1.55, phase: 1.6, yaw: 0.25, stationary: true });
+  actors.push({ ...makeForestAnimal(group, A.loris), x: branchX, y: branchY + 0.06, z: houseZ + 2.65, phase: 5.3, yaw: Math.PI - 0.25, stationary: true });
+  for (const [es, en, species, dz] of [
+    ['TECOLOTE LLANERO', 'Burrowing owl', A.burrowingOwl, -2.85],
+    ['LECHUZA', 'Barn owl', A.owl, -1.42],
+    ['BÚHO CORNUDO', 'Great horned owl', A.hornedOwl, 0],
+    ['MONO NOCTURNO', 'Owl monkey', A.owlMonkey, 1.42],
+    ['LORIS PEREZOSO', 'Slow loris', A.loris, 2.85],
+  ]) {
+    // Labels lie on a low, slanted reading rail so they don't hide the animals.
+    const label = node(group, windowX + 0.3, 0.98, houseZ + dz);
+    label.rotation.y = Math.PI / 2;
+    const tilt = node(label, 0, 0, 0);
+    tilt.rotation.x = -0.95;
+    const backing = box(tilt, dark, 1.21, 0.33, 0.05, 0, 0, -0.03);
+    const face = sign(tilt, es, en, 1.15, 0, 0, 0.002, '#444c57');
+    face.userData.interact = backing.userData.interact = exhibitInfo(species);
+  }
+  box(group, timber, 0.12, 0.92, 6.62, windowX + 0.3, 0.46, houseZ);
+  block(windowX, windowX + 0.42, houseZ - 3.34, houseZ + 3.34);
+
+  // A tarantula terrarium against the south wall of the visitors' hall.
+  {
+    const tx = houseX + 0.2;
+    const tz = houseZ + houseD / 2 - 0.55;
+    box(group, timber, 1.2, 0.85, 0.7, tx, 0.425, tz);
+    box(group, soil, 1.16, 0.08, 0.66, tx, 0.89, tz);
+    mesh(group, new THREE.BoxGeometry(1.2, 0.55, 0.7), glass, tx, 1.125, tz);
+    box(group, dark, 1.22, 0.04, 0.72, tx, 1.42, tz);
+    ellipsoid(group, boulder, rock, tx - 0.38, 0.95, tz + 0.12, 0.16, 0.1, 0.13);
+    const bark = cylinder(group, wood, 0.11, 0.11, 0.42, tx + 0.36, 0.93, tz + 0.15, 8);
+    bark.rotation.z = Math.PI / 2;
+    place(group, new THREE.PointLight(0xffd6a0, 1.6, 1.8), tx, 1.3, tz);
+    actors.push({ ...makeForestAnimal(group, A.tarantula), x: tx, y: 0.93, z: tz - 0.08, phase: 3.3, yaw: Math.PI + 0.3 });
+    block(tx - 0.62, tx + 0.62, tz - 0.37, houseZ + houseD / 2);
+    postSign('TARÁNTULA', 'Mexican red-knee tarantula', tx + 1.25, tz + 0.05, Math.PI, exhibitInfo(A.tarantula), 1.15, '#444c57');
+  }
 
   postSign('FOTO', 'Bengal tiger lookout', 7.88, 11.02, Math.PI / 2, {
     label: () => 'Take a tiger photo',
@@ -313,8 +364,9 @@ export function buildForest(ctx) {
       if (actor.stationary) {
         root.position.set(actor.x, actor.y, actor.z);
         root.rotation.y = actor.yaw;
-        head.rotation.y = Math.sin(pace * 0.66) * 0.81;
-        head.rotation.z = Math.sin(pace * 0.91) * 0.14;
+        const turn = actor.turn ?? 0.81; // how far it looks around
+        head.rotation.y = Math.sin(pace * 0.66) * turn;
+        head.rotation.z = Math.sin(pace * 0.91) * 0.14 * turn / 0.81;
         continue;
       }
       const cycle = pace % 12;
