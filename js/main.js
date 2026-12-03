@@ -1081,7 +1081,24 @@ window.addEventListener('keyup', (e) => {
     if (held < 220 && state.playing && !state.traveling && player.blend >= 1 && player.dash()) sound.whoosh();
   }
 });
-window.addEventListener('blur', () => keys.clear());
+let pendingPitch = 0;
+let drag = null;
+window.addEventListener('blur', () => {
+  keys.clear();
+  pendingPitch = 0;
+});
+
+function canLook() {
+  return state.playing && !state.traveling && !state.modal && !hudPlaces.open && !zooMap.open;
+}
+
+function pointerLook(dx, dy, scale, verticalScale = 1) {
+  if (!canLook() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  player.look(dx * scale, 0);
+  const pitchDelta = dy * scale * verticalScale;
+  // Ignore isolated vertical jumps that would turn the view by nearly 30°.
+  if (Math.abs(pitchDelta) <= 0.5) pendingPitch += pitchDelta;
+}
 
 function lock() {
   if (state.dragMode) return;
@@ -1095,20 +1112,20 @@ function lock() {
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas && bag.open) closeBag(false);
   state.locked = document.pointerLockElement === canvas;
+  pendingPitch = 0;
+  drag = null;
   document.body.classList.toggle('locked', state.locked);
   if (!state.locked && state.playing && !state.dragMode && !state.modal && !zooMap.open) pause();
 });
 document.addEventListener('pointerlockerror', () => (state.dragMode = true));
 document.addEventListener('mousemove', (e) => {
-  const zoom = camera.fov / 70;
-  if (state.locked) player.look(e.movementX * 0.0021 * zoom, e.movementY * 0.0021 * zoom);
+  if (state.locked) pointerLook(e.movementX, e.movementY, 0.0021 * (camera.fov / 70), 0.8);
 });
 canvas.addEventListener('mousedown', (e) => {
   if (state.locked && e.button === 0) useAction();
 });
 
 // Drag to look (touch, or mouse when pointer lock isn't available).
-let drag = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (state.locked || !state.playing) return;
   if (!state.dragMode && e.pointerType === 'mouse') {
@@ -1120,14 +1137,14 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
+  if (state.locked || !drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x;
   const dy = e.clientY - drag.y;
   drag.x = e.clientX;
   drag.y = e.clientY;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   const k = (e.pointerType === 'touch' ? 0.0055 : 0.004) * (camera.fov / 70);
-  player.look(dx * k, dy * k);
+  pointerLook(dx, dy, k, e.pointerType === 'touch' ? 1 : 0.8);
 });
 const endDrag = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -1531,6 +1548,14 @@ renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
 function frame(dt, draw = true) {
   simT += dt;
   const t = simT;
+
+  // Limit a burst of mouse deltas to one frame of vertical turn, then drop
+  // the excess so the view stops moving as soon as the player stops looking.
+  if (pendingPitch !== 0 && canLook()) {
+    const maxPitchStep = Math.min(dt * 2.5, 0.07);
+    player.look(0, THREE.MathUtils.clamp(pendingPitch, -maxPitchStep, maxPitchStep));
+  }
+  pendingPitch = 0;
 
   if (state.playing && !state.traveling && !hudPlaces.open && !zooMap.open) {
     const f = (has('KeyW') || has('ArrowUp') ? 1 : 0) - (has('KeyS') || has('ArrowDown') ? 1 : 0);
