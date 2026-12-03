@@ -1081,10 +1081,12 @@ window.addEventListener('keyup', (e) => {
     if (held < 220 && state.playing && !state.traveling && player.blend >= 1 && player.dash()) sound.whoosh();
   }
 });
+let pendingYaw = 0;
 let pendingPitch = 0;
 let drag = null;
 window.addEventListener('blur', () => {
   keys.clear();
+  pendingYaw = 0;
   pendingPitch = 0;
 });
 
@@ -1094,9 +1096,10 @@ function canLook() {
 
 function pointerLook(dx, dy, scale, verticalScale = 1) {
   if (!canLook() || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
-  player.look(dx * scale, 0);
+  const yawDelta = dx * scale;
   const pitchDelta = dy * scale * verticalScale;
-  // Ignore isolated vertical jumps that would turn the view by nearly 30°.
+  // Ignore isolated jumps while preserving the normal input on either axis.
+  if (Math.abs(yawDelta) <= 0.65) pendingYaw += yawDelta;
   if (Math.abs(pitchDelta) <= 0.5) pendingPitch += pitchDelta;
 }
 
@@ -1112,6 +1115,7 @@ function lock() {
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas && bag.open) closeBag(false);
   state.locked = document.pointerLockElement === canvas;
+  pendingYaw = 0;
   pendingPitch = 0;
   drag = null;
   document.body.classList.toggle('locked', state.locked);
@@ -1549,12 +1553,17 @@ function frame(dt, draw = true) {
   simT += dt;
   const t = simT;
 
-  // Limit a burst of mouse deltas to one frame of vertical turn, then drop
+  // Limit a burst of mouse deltas to one frame of turning, then drop
   // the excess so the view stops moving as soon as the player stops looking.
-  if (pendingPitch !== 0 && canLook()) {
+  if ((pendingYaw !== 0 || pendingPitch !== 0) && canLook()) {
+    const maxYawStep = Math.min(dt * 4.5, 0.11);
     const maxPitchStep = Math.min(dt * 2.5, 0.07);
-    player.look(0, THREE.MathUtils.clamp(pendingPitch, -maxPitchStep, maxPitchStep));
+    player.look(
+      THREE.MathUtils.clamp(pendingYaw, -maxYawStep, maxYawStep),
+      THREE.MathUtils.clamp(pendingPitch, -maxPitchStep, maxPitchStep),
+    );
   }
+  pendingYaw = 0;
   pendingPitch = 0;
 
   if (state.playing && !state.traveling && !hudPlaces.open && !zooMap.open) {
