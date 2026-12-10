@@ -88,7 +88,6 @@ const R_DH = 2.4; // their height
 const WZ = uZ(ZR); // the wall the suite opens off, 9.15
 const R_FX0 = -2.2; // the entry hall between the pool (west) and the room (east)
 const R_FX1 = 0.0;
-const R_FZ = 5.5; // the end of the entry hall
 const POOL = { x0: -8.6, x1: -5.0, z0: 1.4, z1: 7.4 }; // with a wide deck on the entry side for tables
 
 // Where elevator 1's cab stands on each floor, in the world (its door
@@ -430,8 +429,7 @@ export function buildAtrium(ctx) {
     push('deckTile', boxGeo(R.x0, y - 0.3, pz1, R_FX0, y, ZL));
     push('deckTile', boxGeo(R.x0, y - 0.3, pz0, px0, y, pz1));
     push('deckTile', boxGeo(px1, y - 0.3, pz0, R_FX0, y, pz1));
-    push('marble', boxGeo(R_FX0, y - 0.3, R_FZ, R_FX1, y, ZL));
-    push('slab', boxGeo(R_FX0, y - 0.3, R.z0, R_FX1, y, R_FZ));
+    push('marble', boxGeo(R_FX0, y - 0.3, R.z0, R_FX1, y, ZL));
     push('floorWood', boxGeo(R_FX1, y - 0.3, R.z0, R.x1, y, ZL));
     // The pool: a tiled basin sunk into the floor, with a white stone rim.
     const PD = 1.3;
@@ -519,53 +517,60 @@ export function buildAtrium(ctx) {
     palm(R.x0 + 0.6, y, ZL - 0.8, R_K);
     palm(R_FX0 - 0.6, y, TZ0 + 0.55, R_K);
     M.doorGlass = std({ color: 0xb8d4dc, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, depthWrite: false });
-    // The entry hall: open to the pool on the left and, on the right, a glass
-    // wall into the lounge with a sliding glass door in it.
+    // The entry hall runs the whole length of the pool, between two walls of
+    // glass: on the left the pool side (open at the end to walk out onto the
+    // deck), and on the right a row of sliding glass doors into the lounge.
     const W = 0.06;
     const OPEN0 = 5.9; // the pool opening
     const OPEN1 = 8.6;
-    const RD0 = 6.8; // the room's doorway
-    const RD1 = 7.8;
-    push('wall', boxGeo(R_FX0 - W, y, R.z0, R_FX0 + W, y + H, OPEN0));
+    push('glass', boxGeo(R_FX0 - 0.01, y, R.z0, R_FX0 + 0.01, y + H, OPEN0));
     push('wall', boxGeo(R_FX0 - W, y, OPEN1, R_FX0 + W, y + H, ZL));
     push('wall', boxGeo(R_FX0 - W, y + 2.4, OPEN0, R_FX0 + W, y + H, OPEN1));
-    push('wall', boxGeo(R_FX1 - W, y, R.z0, R_FX1 + W, y + H, R_FZ - W));
-    // Floor-to-ceiling glass from the end of the hall to the front wall, in a
-    // slim dark frame, with the doorway (RD0 .. RD1) left open for the door.
-    for (const [z0, z1] of [[R_FZ - W, RD0], [RD1, ZL]]) push('glass', boxGeo(R_FX1 - 0.01, y, z0, R_FX1 + 0.01, y + H, z1));
-    push('glass', boxGeo(R_FX1 - 0.01, y + 2.3, RD0, R_FX1 + 0.01, y + H, RD1)); // the transom
-    push('rail', boxGeo(R_FX1 - 0.04, y, R_FZ - W, R_FX1 + 0.04, y + 0.06, ZL)); // the sill
-    push('rail', boxGeo(R_FX1 - 0.04, y + H - 0.06, R_FZ - W, R_FX1 + 0.04, y + H, ZL)); // the head
-    for (const z of [R_FZ - W + 0.025, RD0 - 0.025, RD1 + 0.025, ZL - 0.025]) {
-      push('rail', boxGeo(R_FX1 - 0.04, y, z - 0.025, R_FX1 + 0.04, y + H, z + 0.025));
-    }
-    push('rail', boxGeo(R_FX1 - 0.04, y + 2.25, RD0, R_FX1 + 0.04, y + 2.3, RD1));
-    push('wall', boxGeo(R_FX0 + W, y, R_FZ - W, R_FX1 - W, y + H, R_FZ + W));
-    // The sliding glass door: it runs on the lounge side of the glass and
-    // glides open (towards the front wall) as you come near.
-    {
+    for (const [y0, y1] of [[0, 0.06], [H - 0.06, H]]) push('rail', boxGeo(R_FX0 - 0.04, y + y0, R.z0, R_FX0 + 0.04, y + y1, OPEN0));
+    for (const z of [R.z0 + 0.025, 1.9, 3.9, OPEN0 - 0.025]) push('rail', boxGeo(R_FX0 - 0.04, y, z - 0.025, R_FX0 + 0.04, y + H, z + 0.025));
+    // The doors: three pairs, each a sliding leaf (over an opening) and a
+    // fixed pane it slides across. Glass above them up to the ceiling.
+    const DP = 1.25; // one pane's width
+    const DZ0 = 1.15;
+    const DZ1 = DZ0 + 6 * DP;
+    const DH = 2.24;
+    push('glass', boxGeo(R_FX1 - 0.01, y, R.z0, R_FX1 + 0.01, y + H, DZ0));
+    push('glass', boxGeo(R_FX1 - 0.01, y, DZ1, R_FX1 + 0.01, y + H, ZL));
+    push('glass', boxGeo(R_FX1 - 0.01, y + DH + 0.06, DZ0, R_FX1 + 0.01, y + H, DZ1)); // the transom
+    push('rail', boxGeo(R_FX1 - 0.04, y + DH, DZ0, R_FX1 + 0.04, y + DH + 0.06, DZ1));
+    push('rail', boxGeo(R_FX1 - 0.04, y, R.z0, R_FX1 + 0.04, y + 0.03, ZL)); // the sill (a low track)
+    push('rail', boxGeo(R_FX1 - 0.04, y + H - 0.06, R.z0, R_FX1 + 0.04, y + H, ZL)); // the head
+    for (const z of [R.z0 + 0.025, DZ0, DZ1, ZL - 0.025]) push('rail', boxGeo(R_FX1 - 0.04, y, z - 0.025, R_FX1 + 0.04, y + H, z + 0.025));
+    const leaf = (fixed) => {
       const g = new THREE.Group();
-      const DW = RD1 - RD0 + 0.06;
       const part = (z0, y0, z1, y1, m, t = 0.025) => {
         const o = new THREE.Mesh(boxGeo(-t, y0, z0, t, y1, z1), m);
         o.userData.noShadow = true;
         g.add(o);
       };
-      part(0, 0, 0.05, 2.24, M.rail); // the stiles
-      part(DW - 0.05, 0, DW, 2.24, M.rail);
-      part(0.05, 0, DW - 0.05, 0.08, M.rail); // the rails
-      part(0.05, 2.18, DW - 0.05, 2.24, M.rail);
-      part(0.05, 0.08, DW - 0.05, 2.18, M.doorGlass, 0.008);
-      for (const sx of [-1, 1]) {
-        const h = new THREE.Mesh(boxGeo(sx * 0.03, 0.75, 0.1, sx * 0.05, 1.5, 0.13), M.steel);
-        g.add(h); // pull bars on both faces
+      part(0, 0, 0.05, DH, M.rail); // the stiles
+      part(DP - 0.05, 0, DP, DH, M.rail);
+      part(0.05, 0, DP - 0.05, 0.08, M.rail); // the rails
+      part(0.05, DH - 0.06, DP - 0.05, DH, M.rail);
+      part(0.05, 0.08, DP - 0.05, DH - 0.06, M.doorGlass, 0.008);
+      if (!fixed) {
+        for (const sx of [-1, 1]) {
+          const h = new THREE.Mesh(boxGeo(sx * 0.03, 0.75, 0.1, sx * 0.05, 1.5, 0.13), M.steel);
+          g.add(h); // pull bars on both faces
+        }
       }
-      add(g, R_FX1 + 0.06, y, RD0 - 0.03);
-      r1205.slide = { g, z: RD0 - 0.03, open: 0, travel: DW - 0.05, at: [R_FX1, (RD0 + RD1) / 2] };
+      return g;
+    };
+    r1205.slides = [];
+    for (let i = 0; i < 3; i++) {
+      const z = DZ0 + i * 2 * DP;
+      add(leaf(true), R_FX1, y, z + DP); // the fixed pane
+      const g = add(leaf(false), R_FX1 + 0.06, y, z); // the sliding leaf, on the lounge side
+      r1205.slides.push({ g, z, open: 0, travel: DP - 0.06, at: [R_FX1, z + DP / 2], shut: [R_FX1 - W, z, R_FX1 + W, z + DP] });
     }
-    push('sconce', boxGeo(-1.22, y + 1.9, R_FZ + W, -0.98, y + 2.15, R_FZ + W + 0.07));
+    r1205.fixedPanes = [[R.z0, DZ0], ...[0, 1, 2].map((i) => [DZ0 + (2 * i + 1) * DP, DZ0 + (2 * i + 2) * DP]), [DZ1, ZL]];
     // Ceiling lights.
-    for (const [lx, lz] of [[-1.1, 7.3], [2.2, 2.4], [2.2, 6.0], [7.7, 6.7], [6.0, 7.9], [7.3, 2.2]]) {
+    for (const [lx, lz] of [[-1.1, 7.3], [-1.1, 3.4], [2.2, 2.4], [2.2, 6.0], [7.7, 6.7], [6.0, 7.9], [7.3, 2.2]]) {
       push('lit', boxGeo(lx - 0.3, y + H - 0.02, lz - 0.3, lx + 0.3, y + H, lz + 0.3));
     }
     for (const [lx, lz, i, d] of [[4.4, 5.4, 13, 14], [7.2, 1.9, 4, 5]]) {
@@ -689,10 +694,7 @@ export function buildAtrium(ctx) {
     solid(R_K, R.x0, TZ0 - 0.3, R_FX0, TZ0 + 0.18); // the glass wall
     solid(R_K, R_FX0 - W, R.z0, R_FX0 + W, OPEN0);
     solid(R_K, R_FX0 - W, OPEN1, R_FX0 + W, ZL);
-    solid(R_K, R_FX1 - W, R.z0, R_FX1 + W, RD0);
-    solid(R_K, R_FX1 - W, RD1, R_FX1 + W, ZL);
-    r1205.slideShut = [R_FX1 - W, RD0, R_FX1 + W, RD1];
-    solid(R_K, R_FX0, R_FZ - W, R_FX1, R_FZ + W);
+    for (const [z0, z1] of r1205.fixedPanes) solid(R_K, R_FX1 - W, z0, R_FX1 + W, z1);
     solid(R_K, px0 - 0.05, pz0 - 0.05, px1 + 0.05, pz1 + 0.05); // you can't fall in
     solid(R_K, px1, pz1 - 1.5, px1 + 0.4, pz1 - 0.9); // the ladder
   }
@@ -702,7 +704,7 @@ export function buildAtrium(ctx) {
   const r1205Shut = uBox(R_DX - R_DW, ZL - 0.06, R_DX + R_DW, ZL + 0.1);
   const r1205Leaf = uBox(R_DX - R_DW - 0.1, ZL - R_DW - 0.05, R_DX - R_DW + 0.1, ZL - 0.05);
   const r1205Leaf2 = uBox(R_DX + R_DW - 0.1, ZL - R_DW - 0.05, R_DX + R_DW + 0.1, ZL - 0.05);
-  const r1205Slide = uBox(...[0, 1, 2, 3].map((i) => r1205.slideShut[i]));
+  const r1205Slides = r1205.slides.map((sl) => (sl.col = uBox(...sl.shut)));
   inU = false;
 
   // ======================= colliders for the gallery floors =======================
@@ -1587,13 +1589,14 @@ export function buildAtrium(ctx) {
       r1205Shut.off = !here || r1205.open > 0.6;
       r1205Leaf.off = !here || r1205.open < 0.6;
       r1205Leaf2.off = r1205Leaf.off;
-      // The lounge's sliding glass door opens when you're near it.
-      const sl = r1205.slide;
+      // The lounge's sliding glass doors open when you're near them.
       const pp = ctx.player().pos;
-      const near = here && Math.hypot(uX(pp.x) - sl.at[0], uZ(pp.z) - sl.at[1]) < 1.8;
-      sl.open += ((near ? 1 : 0) - sl.open) * (1 - Math.exp(-dt * 5));
-      sl.g.position.z = sl.z + sl.open * sl.travel; // (in the U's plan)
-      r1205Slide.off = !here || sl.open > 0.7;
+      for (const sl of r1205.slides) {
+        const near = here && Math.hypot(uX(pp.x) - sl.at[0], uZ(pp.z) - sl.at[1]) < 1.6;
+        sl.open += ((near ? 1 : 0) - sl.open) * (1 - Math.exp(-dt * 5));
+        sl.g.position.z = sl.z + sl.open * sl.travel; // (in the U's plan)
+        sl.col.off = !here || sl.open > 0.7;
+      }
       if (r1205.target === 0 && was > 0.02 && r1205.open <= 0.02 && r1205.unlocked) r1205.relock();
       if (api.poolWater) api.poolWater.position.y = levelY(R_K) - 0.14 + Math.sin(t * 1.3) * 0.006;
     }
@@ -1613,7 +1616,7 @@ export function buildAtrium(ctx) {
 
   Object.assign(api, {
     group,
-    colliders: [...keyed.map(([, c]) => c), ...cabCols, doorCol, r1205Shut, r1205Leaf, r1205Leaf2, r1205Slide],
+    colliders: [...keyed.map(([, c]) => c), ...cabCols, doorCol, r1205Shut, r1205Leaf, r1205Leaf2, ...r1205Slides],
     r1205,
     state,
     lift,
