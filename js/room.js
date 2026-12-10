@@ -214,8 +214,8 @@ export function buildRoom(ctx) {
     g(a0 - 0.06, a1 + 0.06, c - depth / 2, c + depth / 2, top - r, top + 0.06);
   }
   // An interior door on a hinge. `free` points along the wall from the hinge to
-  // the latch, `into` is the side it swings into. Doors start open.
-  function hingedDoor(hx, hz, width, free, into, label) {
+  // the latch, `into` is the side it swings into. Doors start open by default.
+  function hingedDoor(hx, hz, width, free, into, label, { startsClosed = false } = {}) {
     const yawOf = (d) => Math.atan2(-d[1], d[0]);
     const closedYaw = yawOf(free);
     const openYaw = closedYaw + wrapAngle(yawOf(into) - closedYaw);
@@ -233,7 +233,7 @@ export function buildRoom(ctx) {
       closed.off = k < 0.5;
       open.off = k >= 0.5;
     }, 1.6);
-    st.set(false); // k = 0 means open here
+    st.set(startsClosed); // k = 0 means open here
     interact(pivot, {
       label: () => (st.on ? `Open the ${label} door` : `Close the ${label} door`),
       act: () => (st.on = !st.on),
@@ -1343,7 +1343,7 @@ export function buildRoom(ctx) {
   hingedDoor(-4.4, 5.0, 0.9, [1, 0], [0, 1], 'bedroom');
   hingedDoor(-4.6, 0.4, 0.9, [0, 1], [-1, 0], 'closet');
   hingedDoor(-4.6, 2.3, 0.8, [0, 1], [-1, 0], 'bathroom');
-  hingedDoor(-7.6, 0.3, 0.9, [0, 1], [-1, 0], 'bathroom');
+  hingedDoor(-7.6, 0.3, 0.9, [0, 1], [-1, 0], 'bathroom', { startsClosed: true });
 
   // State the game loop reads for sound.
   api.state = {

@@ -32,7 +32,7 @@ const HOTEL_TASKS = [
   ['fridge', 'Check the fridge'],
   ['lamp', 'Switch on a bedside lamp'],
   ['bed', 'Lie down on a bed'],
-  ['closet', 'Find the bathroom inside the closet'],
+  ['closet', 'Find the secret bathroom'],
   ['sink', 'Wash your hands'],
   ['lock', 'Lock the front door'],
   ['lobby', 'Ride the elevator down and rest on a couch'],
