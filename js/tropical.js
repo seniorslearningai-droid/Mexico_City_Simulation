@@ -199,7 +199,7 @@ export function buildTropical(ctx) {
     m.rotation.x = -Math.PI / 2;
     return m;
   }
-  // A jungle tree: a trunk, a few branches and leafy clumps. Returns branch perches.
+  // A jungle tree: a trunk, branches and leaves. Perches are in parent coordinates.
   function jungleTree(parent, x, z, h = 4.5, s = 1) {
     const g = node(parent, x, 0, z);
     cyl(g, M.bark, 0.12 * s, 0.2 * s, h, 0, h / 2, 0, 8);
@@ -587,6 +587,7 @@ export function buildTropical(ctx) {
     const size = m.o.size || 1;
     m.arms.forEach((arm, i) => (arm.rotation.x = -0.3 * sit - 1.3 * a.leap + Math.PI * a.hang + (i ? 0.1 : -0.1) * Math.sin(t * 6) * a.hang));
     m.legs.forEach((leg, i) => (leg.rotation.x = -1.4 * sit + 0.6 * a.leap + Math.sin(t * 5 + i) * 0.2 * a.hang));
+    m.body.position.y = -0.025 * sit;
     m.body.rotation.x = 0.15 * sit + 0.5 * a.leap;
     m.head.rotation.y = sit * Math.sin(t * 0.9 + a.phase) * 0.7;
     m.tail.rotation.x = (m.o.tailUp ? 2.6 : 0.4) * sit + 1.2 * (1 - sit);
@@ -755,10 +756,10 @@ export function buildTropical(ctx) {
     ex.bounds = bounds;
     if (e.type === 'cage' || e.type === 'yardTall') {
       const trH = e.type === 'cage' ? 4.2 : 2.8;
-      const tl = tree(-w * 0.25, -d * 0.2, trH, e.type === 'cage' ? 1 : 0.8);
-      const tr = tree(w * 0.28, -d * 0.1, trH * 0.85, 0.85);
-      const local = (v) => v.clone().sub(new THREE.Vector3(e.at[0], 0, e.at[1])).applyAxisAngle(Y, -yaw);
-      ex.perches.push(...tl.map(local), ...tr.map(local));
+      ex.perches.push(
+        ...tree(-w * 0.25, -d * 0.2, trH, e.type === 'cage' ? 1 : 0.8),
+        ...tree(w * 0.28, -d * 0.1, trH * 0.85, 0.85),
+      );
       for (const [px, pz, ph] of [[0, -d * 0.3, 1.6], [w * 0.15, d * 0.15, 0.9]]) {
         ex.obstacles.push({ x: px, z: pz, r: 0.7 });
         cast(box(g, M.wood, 1.0, 0.08, 0.8, px, ph, pz));
@@ -766,7 +767,7 @@ export function buildTropical(ctx) {
         ex.perches.push(new THREE.Vector3(px - 0.2, ph + 0.04, pz), new THREE.Vector3(px + 0.25, ph + 0.04, pz));
       }
       for (let i = 0, n = 0; i < 40 && n < 3; i++) {
-        const v = new THREE.Vector3(lerp(bounds.x0, bounds.x1, rand()), 0, lerp(bounds.z0, bounds.z1, rand()));
+        const v = new THREE.Vector3(lerp(bounds.x0, bounds.x1, rand()), inside.position.y, lerp(bounds.z0, bounds.z1, rand()));
         if (blockedAt(ex, v.x, v.z, 0.5)) continue;
         ex.perches.push(v);
         n++;
@@ -842,6 +843,7 @@ export function buildTropical(ctx) {
         ex.g.add(m.root);
         const perches = o.ground ? ex.perches.filter((p) => p.y < 1.8) : ex.perches;
         const start = perches[Math.floor(rand() * perches.length)];
+        m.root.position.copy(start);
         const a = { kind: 'prim', m, ex, perches, ropes: o.swing ? ex.ropes : [], swing: !!o.swing, pos: start.clone(), from: new THREE.Vector3(), to: new THREE.Vector3(), heading: rand() * 6, mode: 'sit', until: rand() * 5, hang: 0, leap: 0, phase: rand() * 6 };
         if (key === 'spider') a.onSwing = () => near(ex, 14) && ctx.complete('trSpider');
         animals.push(a);
