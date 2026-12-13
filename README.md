@@ -8,9 +8,10 @@ and watch the city light up at night.
 Open **Places** at the top left to visit the room, stadium, castle,
 Bandera Monumental, or Xochimilco. Choose **Zoo map** to travel to a marked zoo destination.
 
-At Xochimilco, ask Rafael by the pier for a ride on Carmen. You can pay
+At Xochimilco, ask Rafael at the dock for a ride on Carmen. You can pay
 his opening fare or make an offer in five-peso increments. Look around
-the dock for coins to pay for the trip.
+the dock for coins. Once you book, follow him across a row of five boats.
+Walk along each deck and use the hop signs to cross to the next boat.
 
 - **Go to stadium** — **Arena México**, the cathedral of lucha libre. No
   luchadores yet: just you, the ring, and (once you open the doors) a few

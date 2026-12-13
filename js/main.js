@@ -668,7 +668,8 @@ const bandera = {
 };
 
 const xochimilcoWorld = buildXochimilco({
-  toast, complete, sit: (seat) => player.sit(seat), player: () => player, askForTrip: openBoatFare,
+  toast, complete, sit: (seat) => player.sit(seat), hop: (landing) => player.warp(landing),
+  player: () => player, askForTrip: openBoatFare,
 });
 scene.add(xochimilcoWorld.group);
 const xochimilcoSky = new THREE.Color(0xc2deee);
@@ -691,6 +692,7 @@ const xochimilco = {
   limit: xochimilcoWorld.limit,
   spawn: XOCHIMILCO_SPAWN,
   saved: null,
+  visited: false,
   enter() {
     xochimilcoWorld.group.visible = true;
     scene.background = xochimilcoSky;
@@ -698,7 +700,7 @@ const xochimilco = {
     scene.environmentIntensity = 0.45;
   },
   exit() {
-    xochimilcoWorld.endTrip();
+    if (xochimilcoWorld.leaveDock()) this.saved = null;
     xochimilcoWorld.group.visible = false;
     scene.background = null;
     scene.fog = null;
@@ -1060,7 +1062,7 @@ boatFarePay.addEventListener('click', () => {
     return;
   }
   boatFare.close();
-  xochimilcoWorld.startTrip();
+  xochimilcoWorld.bookTrip();
 });
 $('#boatFareClose').addEventListener('click', () => boatFare.close());
 boatFare.addEventListener('close', () => {
@@ -1537,6 +1539,10 @@ async function travel(destId) {
   if (loc === bandera && !bandera.visited) {
     bandera.visited = true;
     setTimeout(() => loc === bandera && toast('¡Bienvenidos a la Bandera Monumental! Look up at the giant flag, find its shadow on the plaza, and visit the toy stalls on the left.', 5600), 500);
+  }
+  if (loc === xochimilco && !xochimilco.visited) {
+    xochimilco.visited = true;
+    setTimeout(() => loc === xochimilco && toast('Find Rafael by the left row of boats to book a canal trip.', 5000), 500);
   }
   if (loc === atmPlace && !atmPlace.visited) {
     atmPlace.visited = true;

@@ -24,6 +24,12 @@ const PIER_HALF = 1.05;
 const LAND_LIMIT = 19;
 const WALK_Y = 0.32;
 const WATER_Y = -0.22;
+const FLOAT_Y = 0.08;
+const ROW_SIZE = 5;
+const ROW_START = -2.55;
+const ROW_SPACING = 2.95;
+const ROW_X = [-9.7, 9.7];
+const HOP_X = [2.25, -2.25, 2.25, -2.25, 2.25];
 export const BOAT_OPENING_FARE = 50;
 const BOAT_MIN_FARE = 25;
 
@@ -102,8 +108,11 @@ export function buildXochimilco(ctx) {
   group.name = 'Xochimilco boat dock';
   group.visible = false;
   const colliders = [];
-  const boats = [];
   let trip = null;
+  let deck = null;
+  let passageBooked = false;
+  let guideMoves = [];
+  let guideProgress = -1;
   const rand = T.rng(1174);
   const material = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...extra });
   const board = material(0xaf784b, { map: T.woodFloor() });
@@ -164,8 +173,8 @@ export function buildXochimilco(ctx) {
   box(group, soil, 0, -0.34, 8, 116, 0.64, 16);
   box(group, stone, 0, WALK_Y - 0.4, (14 + PROMENADE_EDGE) / 2, 40, 0.8, 14 - PROMENADE_EDGE);
   box(group, soil, 0, -0.16, 21, 108, 0.72, 20);
-  box(group, soil, 0, -0.15, -30, 112, 0.75, 14);
-  for (let i = 0; i < 27; i++) tree(-44 + i * 3.5, -25 - rand() * 8, 0.9 + rand() * 0.8);
+  box(group, soil, 0, -0.15, -42, 112, 0.75, 14);
+  for (let i = 0; i < 27; i++) tree(-44 + i * 3.5, -37 - rand() * 8, 0.9 + rand() * 0.8);
   for (let i = 0; i < 12; i++) tree(-27 + i * 5, 11 + rand() * 4, 0.8 + rand() * 0.65);
 
   const waterMap = paintedTexture(512, 512, (g) => {
@@ -182,8 +191,8 @@ export function buildXochimilco(ctx) {
   });
   waterMap.wrapS = waterMap.wrapT = THREE.RepeatWrapping;
   waterMap.repeat.set(13, 6);
-  const water = mesh(group, new THREE.PlaneGeometry(116, 36),
-    material(0x92b4aa, { map: waterMap, roughness: 0.34, metalness: 0.16 }), 0, WATER_Y, -18);
+  const water = mesh(group, new THREE.PlaneGeometry(116, 48),
+    material(0x92b4aa, { map: waterMap, roughness: 0.34, metalness: 0.16 }), 0, WATER_Y, -24);
   water.rotation.x = -Math.PI / 2;
   const promenadeDepth = PROMENADE_EDGE - DOCK_EDGE;
   box(group, post, 0, WALK_Y - 0.19, DOCK_EDGE + promenadeDepth / 2, 40, 0.14, promenadeDepth);
@@ -194,7 +203,7 @@ export function buildXochimilco(ctx) {
   for (let x = -18; x <= 18; x += 3) pole(group, post, x, 0.27, DOCK_EDGE + 0.08, 0.095, 1.18);
   for (const x of [-0.99, 0.99]) for (const z of [-2.2, -3.88]) pole(group, post, x, 0.29, z, 0.095, 1.14);
 
-  function boat(index, x, z, yaw, boardable = false) {
+  function boat(index, x, z, yaw, crossing = false) {
     const [name, paint, gold, trim] = FLEET[index];
     const boat = new THREE.Group();
     boat.name = `Trajinera · ${name}`;
@@ -222,39 +231,37 @@ export function buildXochimilco(ctx) {
       box(boat, detail, side * 1.12, 2.17, -0.1, 0.055, 0.18, 5.85);
       box(boat, yellow, side * 1.145, 2.115, -0.1, 0.025, 0.045, 5.87);
     }
-    for (const dz of [-2.32, 0, 2.32]) {
-      box(boat, hull, 0, 0.65, dz, 1.92, 0.09, 0.36);
-      box(boat, yellow, 0, 0.39, dz, 1.7, 0.44, 0.18);
+    if (crossing) {
+      // Low benches at the ends leave a clear path between the two hop points.
+      for (const dz of [-3.54, 3.54]) {
+        box(boat, hull, 0, 0.54, dz, 1.55, 0.1, 0.33);
+        box(boat, yellow, 0, 0.34, dz, 1.32, 0.28, 0.15);
+      }
+    } else {
+      for (const dz of [-2.32, 0, 2.32]) {
+        box(boat, hull, 0, 0.65, dz, 1.92, 0.09, 0.36);
+        box(boat, yellow, 0, 0.39, dz, 1.7, 0.44, 0.18);
+      }
+      box(boat, board, 0, 0.93, -1.18, 0.74, 0.1, 0.86);
+      box(boat, yellow, 0, 0.57, -1.18, 0.12, 0.7, 0.12);
     }
-    box(boat, board, 0, 0.93, -1.18, 0.74, 0.1, 0.86);
-    box(boat, yellow, 0, 0.57, -1.18, 0.12, 0.7, 0.12);
     const signMat = new THREE.MeshBasicMaterial({ map: trajineraSign(name, paint, gold, trim), alphaTest: 0.5, toneMapped: false });
     for (const side of [-1, 1]) {
       const sign = mesh(boat, new THREE.PlaneGeometry(2.55, 1.22), signMat, 0, 2.39, side * 2.94);
       if (side < 0) sign.rotation.y = Math.PI;
       box(boat, hull, 0, 1.94, side * 2.91, 2.1, 0.16, 0.08);
     }
-    if (boardable) {
-      boat.userData.interact = {
-        label: (hit) => hit.distance < 4 ? `Sit aboard ${name}` : null,
-        act() {
-          ctx.complete('xoBoat');
-          ctx.sit({ eye: new THREE.Vector3(x, 1.76, z + 2.32), yaw: 0, pitch: 0.04, calm: true });
-        },
-      };
-    }
-    boats.push({ boat, yaw, boardable });
     return boat;
   }
 
-  let tripBoat;
-  for (const [i, x] of [-16.5, -12.5, -8.5, -4.4, 2.6, 6.4, 10.2, 14].entries()) {
-    const model = boat(i, x, -5.6, i === 4 ? 0 : (i % 3 - 1) * 0.075, i === 4);
-    if (i === 4) tripBoat = model;
-  }
-  boat(8, -10, -16.3, 1.1);
-  boat(9, -3.5, -18.5, -0.3);
-  boat(10, 12.2, -15.6, 1.23);
+  const boatOrder = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10];
+  const rows = ROW_X.map((x, row) => Array.from({ length: ROW_SIZE }, (_, i) => {
+    const z = ROW_START - i * ROW_SPACING;
+    const index = boatOrder[row * ROW_SIZE + i];
+    boat(index, x, z, Math.PI / 2, true);
+    return { x, z, row, i, name: FLEET[index][0] };
+  }));
+  const tripBoat = boat(4, -3.75, rows[0][ROW_SIZE - 1].z, 0);
 
   const shops = [
     { x: -11, title: 'ANTOJITOS', sub: 'Snacks and drinks', color: 0xc44b2d, message: 'Warm elotes and colorful aguas frescas are on the counter.' },
@@ -297,7 +304,8 @@ export function buildXochimilco(ctx) {
 
   const worker = new THREE.Group();
   worker.name = 'Rafael · Dock worker';
-  worker.position.set(1.85, WALK_Y, 0.62);
+  const workerHome = new THREE.Vector3(ROW_X[0] + HOP_X[0] + 0.58, WALK_Y, 0.55);
+  worker.position.copy(workerHome);
   worker.rotation.y = -0.35;
   group.add(worker);
   const shirt = material(0x277966);
@@ -323,10 +331,96 @@ export function buildXochimilco(ctx) {
     mesh(worker, new THREE.SphereGeometry(0.014, 6, 4), shoe, side * 0.052, 1.615, 0.126);
   }
   worker.userData.interact = {
-    label: (hit) => hit.distance < 3.6 ? 'Ask Rafael for a boat trip' : null,
-    act: ctx.askForTrip,
+    label: (hit) => hit.distance < 3.6 ? (passageBooked ? 'Ask Rafael where to go' : 'Ask Rafael for a boat trip') : null,
+    act() {
+      if (passageBooked) ctx.toast('“Follow me across all five boats. Use the hop signs at the gaps.”');
+      else ctx.askForTrip();
+    },
   };
-  colliders.push({ x: worker.position.x, z: worker.position.z, r: 0.29 });
+  const workerCollider = { x: workerHome.x, z: workerHome.z, r: 0.29, off: false };
+  colliders.push(workerCollider);
+
+  function moveGuide(x, y, z, arc = 0) {
+    const to = new THREE.Vector3(x, y, z);
+    const from = (guideMoves.at(-1)?.to || worker.position).clone();
+    const duration = arc ? 0.56 : Math.max(0.25, from.distanceTo(to) / 4.2);
+    guideMoves.push({ from, to, duration, elapsed: 0, arc });
+  }
+  function resetGuide() {
+    guideMoves = [];
+    guideProgress = -1;
+    worker.position.copy(workerHome);
+    worker.rotation.y = -0.35;
+    workerCollider.off = false;
+  }
+  function moveToFirstBoat() {
+    const first = rows[0][0];
+    workerCollider.off = true;
+    moveGuide(workerHome.x, WALK_Y, DOCK_EDGE + 0.27);
+    moveGuide(workerHome.x, FLOAT_Y, first.z + 0.52, 0.4);
+  }
+  function bookTrip() {
+    passageBooked = true;
+    moveToFirstBoat();
+    ctx.toast('Rafael: “This way! Follow me across five boats to Carmen.”', 4300);
+  }
+
+  function advanceGuide(next) {
+    if (!passageBooked || next?.row !== 0 || next.i <= guideProgress) return;
+    guideProgress = next.i;
+    const following = rows[0][next.i + 1];
+    if (following) {
+      const x = next.x + HOP_X[next.i + 1] + 0.42;
+      moveGuide(x, FLOAT_Y, next.z - 0.58);
+      moveGuide(x, FLOAT_Y, following.z + 0.58, 0.44);
+    } else {
+      moveGuide(next.x + 2.52, FLOAT_Y, next.z + 0.55);
+    }
+  }
+  function marker({ x, y, z, facing, title, from, text, action }) {
+    const sign = label(group, title, 'Cross the gap', 0.96, 0.36, x, y + 1.1, z, facing);
+    const handle = pole(group, post, x, y + 0.47, z, 0.034, 0.94);
+    sign.userData.interact = handle.userData.interact = {
+      label: (hit) => deck === from && hit.distance < 2 ? text : null,
+      act() { if (deck === from) action(); },
+    };
+  }
+  function hop(next, x, z, yaw) {
+    const previous = deck;
+    deck = next;
+    ctx.hop({ x, z, yaw, arc: 0.48 });
+    if (next && (!previous || next.i > previous.i)) advanceGuide(next);
+  }
+  for (const row of rows) {
+    let previous = null;
+    for (const next of row) {
+      const from = previous;
+      const x = next.x + HOP_X[next.i];
+      const nearZ = from ? from.z - 0.91 : DOCK_EDGE + 0.16;
+      marker({
+        x, y: from ? FLOAT_Y : WALK_Y, z: nearZ, facing: 0, title: 'HOP',
+        from, text: `Hop onto ${next.name}`, action: () => hop(next, x, next.z + 0.64, 0),
+      });
+      marker({
+        x, y: FLOAT_Y, z: next.z + 0.93, facing: Math.PI, title: 'BACK',
+        from: next, text: from ? `Hop back to ${from.name}` : 'Hop back to the dock',
+        action: () => hop(from, x, from ? from.z - 0.61 : DOCK_EDGE + 0.55, Math.PI),
+      });
+      previous = next;
+    }
+  }
+  const lastBoat = rows[0].at(-1);
+  const boarding = label(group, 'CARMEN', 'Canal trip', 1.1, 0.41, lastBoat.x + 2.96, FLOAT_Y + 1.25, lastBoat.z, -Math.PI / 2);
+  boarding.userData.interact = {
+    label: (hit) => deck === lastBoat && hit.distance < 2.2 ? (passageBooked ? 'Board Carmen for your canal trip' : 'Sit aboard Carmen') : null,
+    act() {
+      if (passageBooked) startTrip();
+      else {
+        ctx.complete('xoBoat');
+        ctx.sit({ eye: seatOnBoat.clone().add(berth), yaw: 0, pitch: 0.04, calm: true });
+      }
+    },
+  };
 
   const berth = tripBoat.position.clone();
   const seatOnBoat = new THREE.Vector3(0, 1.85, 2.32);
@@ -334,6 +428,9 @@ export function buildXochimilco(ctx) {
   function startTrip() {
     const eye = seatOnBoat.clone().add(berth);
     trip = { eye, elapsed: 0 };
+    passageBooked = false;
+    guideMoves = [];
+    worker.visible = false;
     ctx.sit({ eye, yaw: 0, pitch: 0.04, calm: true, boatTrip: true });
     ctx.toast('¡Vámonos! Carmen is leaving the dock.');
   }
@@ -342,11 +439,18 @@ export function buildXochimilco(ctx) {
     trip = null;
     tripBoat.position.copy(berth);
     tripBoat.rotation.set(0, 0, 0);
+    worker.visible = true;
+    resetGuide();
     const player = ctx.player();
     if (player.seat?.boatTrip) player.stand();
   }
 
   const limit = (pos, radius) => {
+    if (deck) {
+      pos.x = THREE.MathUtils.clamp(pos.x, deck.x - 3.24, deck.x + 3.24);
+      pos.z = THREE.MathUtils.clamp(pos.z, deck.z - 1.16 + radius, deck.z + 1.16 - radius);
+      return;
+    }
     pos.x = THREE.MathUtils.clamp(pos.x, -LAND_LIMIT + radius, LAND_LIMIT - radius);
     pos.z = Math.min(pos.z, 10.6 - radius);
     // Keep the player on the promenade and the one pier that extends into the canal.
@@ -361,12 +465,15 @@ export function buildXochimilco(ctx) {
   function update(dt, playing) {
     time += dt;
     waterMap.offset.set(time * 0.028, time * 0.007);
-    boats.forEach(({ boat, yaw, boardable }, i) => {
-      if (boardable) return;
-      boat.position.y = -0.09 + Math.sin(time * 1.45 + i) * 0.038;
-      boat.rotation.y = yaw + Math.sin(time * 0.62 + i) * 0.018;
-      boat.rotation.z = Math.sin(time * 1.1 + i) * 0.012;
-    });
+    if (playing && guideMoves.length) {
+      const move = guideMoves[0];
+      move.elapsed += dt;
+      const u = Math.min(1, move.elapsed / move.duration);
+      worker.position.lerpVectors(move.from, move.to, u);
+      worker.position.y += Math.sin(u * Math.PI) * move.arc;
+      worker.rotation.y = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
+      if (u === 1) guideMoves.shift();
+    }
     const p = ctx.player().pos;
     if (p.z < -2.5 && Math.abs(p.x) < PIER_HALF) ctx.complete('xoDock');
     if (trip && playing) {
@@ -379,9 +486,18 @@ export function buildXochimilco(ctx) {
       trip.eye.copy(seatOnBoat).applyMatrix4(tripBoat.matrixWorld);
       if (u === 1) {
         endTrip();
-        ctx.toast('Back at the dock. ¡Gracias por viajar con nosotros!');
+        ctx.complete('xoBoat');
+        ctx.toast('¡Gracias por viajar! Follow the back signs across the boats to the dock.');
       }
     }
   }
-  return { group, colliders, floorAt: () => WALK_Y, limit, update, startTrip, endTrip };
+  function leaveDock() {
+    const wasOnBoat = deck !== null;
+    endTrip();
+    deck = null;
+    resetGuide();
+    if (passageBooked) moveToFirstBoat();
+    return wasOnBoat;
+  }
+  return { group, colliders, floorAt: () => deck ? FLOAT_Y : WALK_Y, limit, update, bookTrip, leaveDock };
 }
