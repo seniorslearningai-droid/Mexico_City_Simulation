@@ -6,11 +6,11 @@
 //   z=-5 ┌────── window ───────┬── balcony door ──┐
 //        │   MASTER BEDROOM    │   LIVING ROOM    │
 //        │   bed               │  couch ▸ ▸ ▸ TV  │
-//  z=-0.4├─────┬───────┬─door──┼────── arch ──────┤
-//        │BATH │CLOSET door  H │      DINING      │
-//        │  2 door      │   A door   (round       │
-//   z=2  ├─────┴───────┤   L │      table)      │   (the bathroom below runs from x=-7.6 to -4.6)
-//        │  BATHROOM  door  L ├───── arch ───┬───┤
+//  z=-0.4├──────────────┬─door─┼────── arch ──────┤
+//        │    CLOSET   door H │      DINING      │
+//   z=2  ├─door──┬──────┤   A door   (round       │
+//        │SECRET │ BATH door L │      table)      │
+//        │ BATH  │      │   L ├───── arch ───┬───┤
 //   z=5  ├─────────────┴─door─┤    FOYER     │KIT│ fridge
 //        │     BEDROOM        ├─[front door]─┘CHN│ sink, stove
 //   z=9  └────────────────────┘     z=6.4 ───────┘
@@ -46,9 +46,10 @@ export function meterUV(geo, ox = 0, oy = 0, oz = 0) {
 
 // Rooms (floor rectangles), used to tell where you are.
 const ROOMS = {
-  closet: { x0: -7.6, x1: -4.6, z0: -0.4, z1: 2.0 },
-  bath2: { x0: -10.6, x1: -7.6, z0: -0.4, z1: 2.0 },
+  closet: { x0: -10.6, x1: -4.6, z0: -0.4, z1: 2.0 },
+  bath2: { x0: -10.6, x1: -7.6, z0: 2.0, z1: 4.4 },
 };
+const SECRET_BATH_DOOR = { x0: -9.15, x1: -8.25, z: ROOMS.bath2.z0 };
 export const SUITE_SPAWN = { x: -1.1, z: 5.7, yaw: 0, pitch: -0.04 };
 
 export function buildRoom(ctx) {
@@ -249,8 +250,10 @@ export function buildRoom(ctx) {
   floor(M.saltillo, -0.45, 3.4, 1.0, 6.4); // kitchen, by the front door
   floor(M.floor, -7.0, -5.0, -3.1, -0.4); // master bedroom
   floor(M.floor, -4.6, -0.4, -3.0, 5.0); // hallway
-  floor(M.floor, -7.6, -0.4, -4.6, 2.0); // closet
-  floor(M.saltillo, -10.6, -0.4, -7.6, 2.0); // bathroom in the closet
+  const { closet, bath2 } = ROOMS;
+  const bathDoor = SECRET_BATH_DOOR;
+  floor(M.floor, closet.x0, closet.z0, closet.x1, closet.z1);
+  floor(M.saltillo, bath2.x0, bath2.z0, bath2.x1, bath2.z1);
   floor(M.saltillo, -7.6, 2.0, -4.6, 5.0); // bathroom
   floor(M.floor, -7.0, 5.0, -3.0, 9.0); // bedroom
   wbox(group, M.black, -2.6, -0.2, -5.15, 0.6, 0.012, -5);
@@ -294,11 +297,11 @@ export function buildRoom(ctx) {
   W(-10.6, 4.94, -4.4, 5.06); // bedroom north wall
   W(-4.4, 4.94, -3.5, 5.06, 2.15, H);
   W(-3.5, 4.94, -3.2, 5.06);
-  W(-10.6, 1.94, -4.66, 2.06); // closet / bathroom
-  W(-7.66, -0.34, -7.54, 0.3); // closet / bathroom in the closet
-  W(-7.66, 0.3, -7.54, 1.2, 2.15, H);
-  W(-7.66, 1.2, -7.54, 1.94);
-  W(-7.66, 2.06, -7.54, 4.94); // bathroom's west wall (the bathroom used to run on to x = -10.6)
+  W(-10.6, 1.94, bathDoor.x0, 2.06); // closet / bathrooms
+  W(bathDoor.x0, 1.94, bathDoor.x1, 2.06, 2.15, H);
+  W(bathDoor.x1, 1.94, -4.66, 2.06);
+  W(-10.6, 4.34, -7.66, 4.46); // back wall of the secret bathroom
+  W(-7.66, 2.06, -7.54, 4.94); // wall between the two bathrooms
   W(-3.0, 3.34, -2.0, 3.46, 0, H, M.warm); // dining / foyer
   W(-2.0, 3.34, 0.0, 3.46, 2.3, H, M.warm);
   W(0.0, 3.34, 0.94, 3.46, 0, H, M.warm);
@@ -309,7 +312,7 @@ export function buildRoom(ctx) {
   casing('x', 5.0, -4.4, -3.5, 2.15);
   casing('z', -4.6, 0.4, 1.3, 2.15);
   casing('z', -4.6, 2.3, 3.1, 2.15);
-  casing('z', -7.6, 0.3, 1.2, 2.15);
+  casing('x', bathDoor.z, bathDoor.x0, bathDoor.x1, 2.15);
   casing('z', -3.1, 2.2, 3.2, 2.3, 0.24);
   casing('x', -0.4, -2.4, 0.4, 2.4);
   casing('x', 3.4, -2.0, 0.0, 2.3);
@@ -324,7 +327,7 @@ export function buildRoom(ctx) {
     cyl(group, M.chrome, 0.1, 0.1, 0.006, x, H - 0.003, z, 24, true);
   };
   for (const [x, z] of [[-2.0, -3.7], [0, -3.7], [-2.0, -1.4], [0, -1.4], [-1.0, 4.4], [-1.0, 5.6], [0.25, 4.1], [0.25, 5.6], [-3.9, 0.6], [-3.9, 2.7], [-3.9, 4.3], [-6.0, -3.7], [-4.2, -3.7], [-6.0, -1.6], [-4.2, -1.6], [-6.0, 6.2], [-4.2, 6.2], [-6.0, 7.9], [-4.2, 7.9]]) downlight(x, z, roomDL);
-  for (const [x, z] of [[-6.9, 3.6], [-5.5, 3.5], [-6.1, 0.8], [-9.1, 0.8]]) downlight(x, z, bathDL);
+  for (const [x, z] of [[-6.9, 3.6], [-5.5, 3.5], [-6.1, 0.8], [-9.1, 0.8], [-9.1, 3.2]]) downlight(x, z, bathDL);
   const L = {
     living: spotLight(0xffe1bc, -1.0, -2.7, true),
     dining: pointLight(0xffd6a0, 6, -1.0, 1.85, 1.4),
@@ -335,6 +338,7 @@ export function buildRoom(ctx) {
     bedroom: spotLight(0xffe1bc, -5.1, 7.0),
     bath: spotLight(0xfff1e0, -6.1, 3.5),
     closet: pointLight(0xfff1e0, 5, -7.6, 2.4, 0.8),
+    secretBath: pointLight(0xfff1e0, 4, -9.1, 2.4, 3.2),
   };
   const roomLights = toggler((k) => {
     L.living.intensity = 11 * k;
@@ -350,6 +354,7 @@ export function buildRoom(ctx) {
   const bathLights = toggler((k) => {
     L.bath.intensity = 8 * k;
     L.closet.intensity = 2.6 * k;
+    L.secretBath.intensity = 2.6 * k;
     bathDL.emissiveIntensity = 1.4 * k;
   }, 5, { dirty: false });
   bathLights.on = true;
@@ -1249,22 +1254,22 @@ export function buildRoom(ctx) {
   // ===================== WALK-IN CLOSET =====================
   {
     // Hanging clothes along the north wall, shelves and drawers along the south.
-    const rod = cyl(group, M.chrome, 0.012, 0.012, 2.6, -6.15, 1.85, -0.05, 10);
+    const rod = cyl(group, M.chrome, 0.012, 0.012, 5.6, -7.65, 1.85, -0.05, 10);
     rod.rotation.z = Math.PI / 2;
-    wbox(group, M.oak, -7.54, 1.98, -0.34, -4.8, 2.02, 0.25);
+    wbox(group, M.oak, -10.54, 1.98, -0.34, -4.8, 2.02, 0.25);
     const cols = [0xd9447a, 0x2f8a88, 0xf7f4ee, 0x1f3d8c, 0xd99a26, 0x3a3a3a, 0xc4507c, 0x7cc243, 0xf2c14e, 0x2c6b70, 0x9c5a30, 0xeee5d3];
     for (let i = 0; i < 12; i++) {
-      const x = -7.3 + i * 0.21;
+      const x = -10.3 + i * 0.48;
       const h = 0.7 + ((i * 37) % 5) * 0.08;
       rbox(group, std({ color: cols[i], map: tex.fabric, roughness: 1 }), 0.06, h, 0.48, 0.02, x, 1.82 - h / 2, -0.05);
       box(group, M.oak, 0.02, 0.02, 0.42, x, 1.83, -0.05);
     }
-    for (let i = 0; i < 6; i++) rbox(group, std({ color: cols[(i * 5) % 12], roughness: 0.6 }), 0.14, 0.08, 0.26, 0.03, -7.3 + i * 0.4, 0.04, 0.12);
+    for (let i = 0; i < 6; i++) rbox(group, std({ color: cols[(i * 5) % 12], roughness: 0.6 }), 0.14, 0.08, 0.26, 0.03, -10.3 + i, 0.04, 0.12);
     wbox(group, M.walnut, -7.54, 0, 1.5, -4.8, 2.2, 1.94);
     for (const y of [0.5, 1.0, 1.5]) wbox(group, M.oak, -7.5, y, 1.48, -4.84, y + 0.03, 1.5);
     for (let i = 0; i < 7; i++) rbox(group, std({ color: cols[(i * 3 + 1) % 12], map: tex.fabric, roughness: 1 }), 0.3, 0.12, 0.3, 0.03, -7.25 + i * 0.36, 1.1, 1.7);
     rbox(group, M.linen, 0.5, 1.0, 0.12, 0.05, -5.1, 1.3, 1.42);
-    solid(-7.54, -0.34, -4.8, 0.22);
+    solid(-10.54, -0.34, -4.8, 0.22);
     solid(-7.54, 1.48, -4.8, 1.94);
     const safe = node(group, -6.0, 0.05, 1.7);
     box(safe, M.black, 0.45, 0.4, 0.35, 0, 0.2, 0);
@@ -1275,15 +1280,15 @@ export function buildRoom(ctx) {
 
   // ===================== BATHROOM INSIDE THE CLOSET =====================
   wainscot([
-    [-10.6, -0.34, -7.66, -0.328],
-    [-10.6, 1.928, -7.66, 1.94],
-    [-10.6, -0.34, -10.588, 1.94],
-    [-7.672, -0.34, -7.66, 0.3],
-    [-7.672, 1.2, -7.66, 1.94],
+    [-10.6, 2.06, bathDoor.x0, 2.072],
+    [bathDoor.x1, 2.06, -7.66, 2.072],
+    [-10.6, 4.328, -7.66, 4.34],
+    [-10.6, 2.06, -10.588, 4.34],
+    [-7.672, 2.06, -7.66, 4.34],
   ]);
   {
     // A deep bathtub you can fill.
-    const tub = node(group, -10.2, 0, 0.55);
+    const tub = node(group, -10.2, 0, 2.95);
     rbox(tub, M.porcelain, 0.76, 0.55, 1.72, 0.08, 0, 0.275, 0);
     rbox(tub, std({ color: 0xe8f2f6, roughness: 0.1 }), 0.6, 0.02, 1.54, 0.01, 0, 0.551, 0);
     const tubWater = add(tub, new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.54), M.tubWater), 0, 0.2, 0);
@@ -1291,13 +1296,13 @@ export function buildRoom(ctx) {
     tubWater.visible = false;
     noShadow(tubWater);
     noRay(tubWater);
-    const faucet = cyl(group, M.chrome, 0.018, 0.018, 0.22, -10.49, 0.72, -0.2, 10);
+    const faucet = cyl(group, M.chrome, 0.018, 0.018, 0.22, -10.49, 0.72, 2.2, 10);
     faucet.rotation.z = Math.PI / 2;
-    const tStream = cyl(group, M.water, 0.01, 0.012, 0.3, -10.38, 0.55, -0.2, 8);
+    const tStream = cyl(group, M.water, 0.01, 0.012, 0.3, -10.38, 0.55, 2.2, 8);
     tStream.visible = false;
     noShadow(tStream);
     noRay(tStream);
-    solid(-10.6, -0.34, -9.8, 1.42);
+    solid(-10.6, 2.06, -9.8, 3.82);
     const bath = { on: false, level: 0 };
     updaters.push((dt) => {
       if (bath.on) bath.level = Math.min(1, bath.level + dt / 8);
@@ -1322,20 +1327,20 @@ export function buildRoom(ctx) {
       },
     });
     api.bathTub = bath;
-    toilet(-9.35, -0.07, Math.PI);
-    solid(-9.6, -0.34, -9.1, 0.2);
+    toilet(-9.35, 2.33, Math.PI);
+    solid(-9.6, 2.06, -9.1, 2.6);
     // Pedestal sink and a little round mirror.
-    const ps = node(group, -8.5, 0, 1.72);
+    const ps = node(group, -8.5, 0, 4.12);
     cyl(ps, M.porcelain, 0.07, 0.1, 0.78, 0, 0.39, 0, 16);
     add(ps, new THREE.Mesh(sinkGeo, std({ map: lampTile, roughness: 0.2, side: THREE.DoubleSide })), 0, 0.78, -0.02).scale.setScalar(0.8);
     cyl(ps, M.chrome, 0.014, 0.014, 0.2, 0, 1.0, 0.16, 10);
-    solid(-8.75, 1.5, -8.25, 1.94);
-    const sm = add(group, new THREE.Mesh(new THREE.CircleGeometry(0.25, 36), std({ color: 0xdfe6ea, metalness: 1, roughness: 0.05 })), -8.5, 1.6, 1.925);
+    solid(-8.75, 3.9, -8.25, 4.34);
+    const sm = add(group, new THREE.Mesh(new THREE.CircleGeometry(0.25, 36), std({ color: 0xdfe6ea, metalness: 1, roughness: 0.05 })), -8.5, 1.6, 4.325);
     sm.rotation.y = Math.PI;
-    add(group, new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.02, 8, 36), M.brass), -8.5, 1.6, 1.925);
-    const rod = cyl(group, M.chrome, 0.012, 0.012, 0.6, -10.588, 1.3, 1.65, 10);
+    add(group, new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.02, 8, 36), M.brass), -8.5, 1.6, 4.325);
+    const rod = cyl(group, M.chrome, 0.012, 0.012, 0.6, -10.588, 1.3, 4.05, 10);
     rod.rotation.x = Math.PI / 2;
-    rbox(group, M.pink, 0.035, 0.55, 0.36, 0.015, -10.57, 1.05, 1.65);
+    rbox(group, M.pink, 0.035, 0.55, 0.36, 0.015, -10.57, 1.05, 4.05);
   }
 
   // ===================== DOORS =====================
@@ -1343,7 +1348,7 @@ export function buildRoom(ctx) {
   hingedDoor(-4.4, 5.0, 0.9, [1, 0], [0, 1], 'bedroom');
   hingedDoor(-4.6, 0.4, 0.9, [0, 1], [-1, 0], 'closet');
   hingedDoor(-4.6, 2.3, 0.8, [0, 1], [-1, 0], 'bathroom');
-  hingedDoor(-7.6, 0.3, 0.9, [0, 1], [-1, 0], 'bathroom', { startsClosed: true });
+  hingedDoor(bathDoor.x1, bathDoor.z, bathDoor.x1 - bathDoor.x0, [-1, 0], [0, 1], 'bathroom', { startsClosed: true });
 
   // State the game loop reads for sound.
   api.state = {
@@ -1352,7 +1357,7 @@ export function buildRoom(ctx) {
       { on: () => tap.on, pos: new THREE.Vector3(-5.84, 1, 2.38), gain: 0.4, range: 4 },
       { on: () => shower.on, pos: new THREE.Vector3(-7.05, 1.2, 3.8), gain: 1, range: 5 },
       { on: () => api.kitchenTap.on, pos: new THREE.Vector3(0.7, 1, 3.81), gain: 0.4, range: 4 },
-      { on: () => api.bathTub.on, pos: new THREE.Vector3(-10.2, 0.6, 0.0), gain: 0.7, range: 4.5 },
+      { on: () => api.bathTub.on, pos: new THREE.Vector3(-10.2, 0.6, 2.4), gain: 0.7, range: 4.5 },
     ],
   };
 
@@ -1367,7 +1372,7 @@ export function buildRoom(ctx) {
     if (!pl) return;
     if (!closetSeen && inRoom(ROOMS.closet, pl.pos)) {
       closetSeen = true;
-      ctx.toast('A walk-in closet full of clothes… and is that another door at the back?');
+      ctx.toast('A walk-in closet full of clothes… and is that another door on the left?');
     }
     if (!bath2Seen && inRoom(ROOMS.bath2, pl.pos)) {
       bath2Seen = true;

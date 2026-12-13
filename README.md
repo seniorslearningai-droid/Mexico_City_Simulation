@@ -86,7 +86,8 @@ Suite 602 is a whole apartment. Walk in through the front door and:
   - on the right, a **walk-in closet** (clothes, shelves and a safe) and then
     the **master bedroom** with a king bed, two talavera lamps and a window
     onto the city.
-  - Inside the closet is a **second bathroom** with a bathtub you can fill.
+  - On your left as you enter the closet is a **secret bathroom** with a
+    bathtub you can fill.
 
 The interior doors open and close, and you can sit on the couch and the
 chairs and lie on the beds. A fifteen-item checklist tracks your progress
