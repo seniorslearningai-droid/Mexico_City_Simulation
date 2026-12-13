@@ -528,8 +528,9 @@ export function buildAtrium(ctx) {
     push('wall', boxGeo(R_FX0 - W, y + 2.4, OPEN0, R_FX0 + W, y + H, OPEN1));
     for (const [y0, y1] of [[0, 0.06], [H - 0.06, H]]) push('rail', boxGeo(R_FX0 - 0.04, y + y0, R.z0, R_FX0 + 0.04, y + y1, OPEN0));
     for (const z of [R.z0 + 0.025, 1.9, 3.9, OPEN0 - 0.025]) push('rail', boxGeo(R_FX0 - 0.04, y, z - 0.025, R_FX0 + 0.04, y + H, z + 0.025));
-    // The doors: three pairs, each a sliding leaf (over an opening) and a
-    // fixed pane it slides across. Glass above them up to the ceiling.
+    // Six glass panes in a row; the pair nearest the entrance is a door (a
+    // sliding leaf over the opening, and the fixed pane it slides across).
+    // Glass above them up to the ceiling.
     const DP = 1.25; // one pane's width
     const DZ0 = 1.15;
     const DZ1 = DZ0 + 6 * DP;
@@ -562,18 +563,21 @@ export function buildAtrium(ctx) {
       return g;
     };
     r1205.slides = [];
-    for (let i = 0; i < 3; i++) {
-      const z = DZ0 + i * 2 * DP;
-      add(leaf(true), R_FX1, y, z + DP); // the fixed pane
+    for (let i = 0; i < 6; i++) {
+      const z = DZ0 + i * DP;
+      if (i !== 4) add(leaf(true), R_FX1, y, z); // a fixed pane
+    }
+    {
+      const z = DZ0 + 4 * DP;
       const g = add(leaf(false), R_FX1 + 0.06, y, z); // the sliding leaf, on the lounge side
       r1205.slides.push({ g, z, open: 0, travel: DP - 0.06, at: [R_FX1, z + DP / 2], shut: [R_FX1 - W, z, R_FX1 + W, z + DP] });
     }
-    r1205.fixedPanes = [[R.z0, DZ0], ...[0, 1, 2].map((i) => [DZ0 + (2 * i + 1) * DP, DZ0 + (2 * i + 2) * DP]), [DZ1, ZL]];
+    r1205.fixedPanes = [[R.z0, DZ0 + 4 * DP], [DZ0 + 5 * DP, ZL]];
     // Ceiling lights.
-    for (const [lx, lz] of [[-1.1, 7.3], [-1.1, 3.4], [2.2, 2.4], [2.2, 6.0], [7.7, 6.7], [6.0, 7.9], [7.3, 2.2]]) {
+    for (const [lx, lz] of [[-1.1, 7.3], [-1.1, 3.4], [2.2, 2.4], [2.2, 6.0], [7.0, 6.4], [6.2, 4.4], [7.9, 1.4]]) {
       push('lit', boxGeo(lx - 0.3, y + H - 0.02, lz - 0.3, lx + 0.3, y + H, lz + 0.3));
     }
-    for (const [lx, lz, i, d] of [[4.4, 5.4, 13, 14], [7.2, 1.9, 4, 5]]) {
+    for (const [lx, lz, i, d] of [[5.4, 4.8, 13, 14], [6.4, 8.4, 3, 4]]) {
       const l = new THREE.PointLight(0xfff0dc, i, d, 1.4);
       l.position.set(lx, y + H - 0.4, lz);
       ug.add(l);
@@ -799,9 +803,9 @@ export function buildAtrium(ctx) {
   }
 
   // ======================= room 1205: the lounge =======================
-  // (In the U's plan, like the rest of 1205.) A kitchen along the gallery
-  // wall, a bathroom in the far corner, and between them two couches, two
-  // tables with chairs and a pool table.
+  // (In the U's plan, like the rest of 1205.) A kitchen along a partition,
+  // with the bathroom behind it along the gallery wall, and in front of it
+  // two couches, two tables with chairs and a pool table.
   {
     const y = levelY(R_K);
     const R = HOTEL_1205;
@@ -811,29 +815,30 @@ export function buildAtrium(ctx) {
     M.ceramic = std({ color: 0xffffff, roughness: 0.2 });
     M.mirror = std({ color: 0xdfe8ee, metalness: 1, roughness: 0.05 });
 
-    // --- the kitchen, along the gallery wall ---
-    const KZ = 8.5; // the front of the counters
-    push('steel', boxGeo(3.9, y, KZ - 0.05, 4.58, y + 1.95, ZL - 0.02)); // the fridge
+    // --- the kitchen, along a partition wall; the bathroom is behind it ---
+    const KB = 7.65; // the partition's kitchen face
+    const KZ = KB - 0.65; // the front of the counters
+    push('steel', boxGeo(3.9, y, KZ - 0.05, 4.58, y + 1.95, KB)); // the fridge
     push('dark', boxGeo(4.42, y + 0.95, KZ - 0.1, 4.47, y + 1.65, KZ - 0.05));
     push('dark', boxGeo(3.9, y + 1.3, KZ - 0.06, 4.58, y + 1.31, KZ - 0.05));
-    push('wood', boxGeo(4.6, y, KZ, XE - 0.02, y + 0.86, ZL - 0.02)); // cupboards
-    push('marble', boxGeo(4.6, y + 0.86, KZ - 0.05, XE - 0.02, y + 0.92, ZL - 0.02)); // the counter
+    push('wood', boxGeo(4.6, y, KZ, XE - 0.02, y + 0.86, KB)); // cupboards
+    push('marble', boxGeo(4.6, y + 0.86, KZ - 0.05, XE - 0.02, y + 0.92, KB)); // the counter
     for (let x = 5.2; x < XE - 0.1; x += 0.6) push('dark', boxGeo(x - 0.005, y + 0.08, KZ - 0.006, x + 0.005, y + 0.8, KZ));
-    push('tile', boxGeo(4.6, y + 0.92, ZL - 0.03, XE - 0.02, y + 1.55, ZL - 0.02)); // backsplash
+    push('tile', boxGeo(4.6, y + 0.92, KB - 0.01, XE - 0.02, y + 1.55, KB)); // backsplash
     push('steel', boxGeo(5.6, y + 0.92, KZ + 0.1, 6.4, y + 0.926, KZ + 0.5)); // the sink
     push('steel', boxGeo(5.97, y + 0.92, KZ + 0.5, 6.03, y + 1.25, KZ + 0.56));
     push('steel', boxGeo(5.97, y + 1.21, KZ + 0.3, 6.03, y + 1.25, KZ + 0.56));
-    push('dark', boxGeo(7.2, y + 0.92, KZ + 0.04, 7.9, y + 0.93, ZL - 0.06)); // the stove
+    push('dark', boxGeo(7.2, y + 0.92, KZ + 0.04, 7.9, y + 0.93, KB - 0.04)); // the stove
     for (const bx of [7.38, 7.72]) {
       for (const bz of [KZ + 0.2, KZ + 0.45]) {
         const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 6, 20), M.steel), bx, y + 0.935, bz);
         ring.rotation.x = -Math.PI / 2;
       }
     }
-    push('steel', boxGeo(7.15, y + 1.75, KZ + 0.15, 7.95, y + 1.95, ZL - 0.02)); // the hood
-    push('steel', boxGeo(7.4, y + 1.95, KZ + 0.4, 7.7, y + H, ZL - 0.02));
-    push('wood', boxGeo(4.6, y + 1.55, KZ + 0.3, 7.15, y + 2.25, ZL - 0.02)); // wall cupboards
-    push('wood', boxGeo(7.95, y + 1.55, KZ + 0.3, XE - 0.02, y + 2.25, ZL - 0.02));
+    push('steel', boxGeo(7.15, y + 1.75, KZ + 0.15, 7.95, y + 1.95, KB)); // the hood
+    push('steel', boxGeo(7.4, y + 1.95, KZ + 0.4, 7.7, y + H, KB));
+    push('wood', boxGeo(4.6, y + 1.55, KZ + 0.3, 7.15, y + 2.25, KB)); // wall cupboards
+    push('wood', boxGeo(7.95, y + 1.55, KZ + 0.3, XE - 0.02, y + 2.25, KB));
     const fridge = hidden();
     fridge.scale.set(0.68, 1.9, 0.1);
     fridge.position.set(4.24, y + 0.97, KZ - 0.06);
@@ -844,34 +849,36 @@ export function buildAtrium(ctx) {
         ctx.toast('Inside: jarritos, a jug of agua de jamaica, limes, salsa verde and a stack of tortillas.', 4200);
       },
     });
-    solid(R_K, 3.85, KZ - 0.12, XE, ZL);
+    solid(R_K, 3.85, KZ - 0.12, XE, KB);
 
-    // --- the bathroom, in the far corner ---
-    const BX = 5.6; // its west wall
-    const BZ = 3.3; // its north wall
-    const BD0 = 6.2; // its doorway
-    const BD1 = 7.0;
-    push('wall', boxGeo(BX - 0.05, y, R.z0, BX + 0.05, y + H, BZ + 0.05));
-    push('wall', boxGeo(BX + 0.05, y, BZ - 0.05, BD0, y + H, BZ + 0.05));
-    push('wall', boxGeo(BD1, y, BZ - 0.05, XE, y + H, BZ + 0.05));
-    push('wall', boxGeo(BD0, y + 2.1, BZ - 0.05, BD1, y + H, BZ + 0.05));
-    push('frame', boxGeo(BD0 - 0.08, y, BZ + 0.05, BD0, y + 2.18, BZ + 0.08));
-    push('frame', boxGeo(BD1, y, BZ + 0.05, BD1 + 0.08, y + 2.18, BZ + 0.08));
-    push('frame', boxGeo(BD0, y + 2.1, BZ + 0.05, BD1, y + 2.18, BZ + 0.08));
-    push('door', boxGeo(BD1 - 0.06, y, BZ - 0.85, BD1 - 0.02, y + 2.08, BZ - 0.05)); // standing open
-    push('marble', boxGeo(BX + 0.05, y, R.z0 + 0.02, XE - 0.02, y + 0.006, BZ - 0.05));
-    push('tile', boxGeo(XE - 0.03, y, R.z0 + 0.02, XE - 0.02, y + 1.2, BZ - 0.05));
-    push('tile', boxGeo(BX + 0.05, y, R.z0 + 0.02, XE - 0.03, y + 1.2, R.z0 + 0.03));
-    // A walk-in shower in the corner.
-    push('ceramic', boxGeo(7.7, y, R.z0 + 0.03, XE - 0.03, y + 0.06, 1.6));
-    push('glass', boxGeo(7.68, y + 0.06, R.z0 + 0.03, 7.7, y + 2.0, 1.0));
-    push('glass', boxGeo(7.7, y + 0.06, 1.58, XE - 0.03, y + 2.0, 1.6));
-    push('steel', boxGeo(XE - 0.07, y + 1.0, 0.9, XE - 0.03, y + 2.05, 0.94));
-    push('steel', boxGeo(XE - 0.3, y + 2.01, 0.9, XE - 0.03, y + 2.05, 0.94));
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), M.steel), XE - 0.3, y + 1.99, 0.92);
+    // --- the bathroom, behind the kitchen (between its partition and the
+    // gallery wall), with its door at the west end ---
+    const BW = 3.8; // its west wall
+    const BZ = KB + 0.1; // the partition's bathroom face
+    const BD0 = 8.05; // its doorway (in the west wall)
+    const BD1 = 8.85;
+    push('wall', boxGeo(BW - 0.05, y, KB, XE, y + H, BZ)); // the partition
+    push('wall', boxGeo(BW - 0.05, y, BZ, BW + 0.05, y + H, BD0));
+    push('wall', boxGeo(BW - 0.05, y, BD1, BW + 0.05, y + H, ZL));
+    push('wall', boxGeo(BW - 0.05, y + 2.1, BD0, BW + 0.05, y + H, BD1));
+    push('frame', boxGeo(BW - 0.08, y, BD0 - 0.08, BW - 0.05, y + 2.18, BD0));
+    push('frame', boxGeo(BW - 0.08, y, BD1, BW - 0.05, y + 2.18, BD1 + 0.08));
+    push('frame', boxGeo(BW - 0.08, y + 2.1, BD0, BW - 0.05, y + 2.18, BD1));
+    push('door', boxGeo(BW + 0.05, y, BD1 + 0.02, BW + 0.85, y + 2.08, BD1 + 0.06)); // standing open
+    push('marble', boxGeo(BW + 0.05, y, BZ, XE - 0.02, y + 0.006, ZL - 0.02));
+    push('tile', boxGeo(BW + 0.05, y, ZL - 0.03, XE - 0.02, y + 1.2, ZL - 0.02));
+    push('tile', boxGeo(XE - 0.03, y, BZ, XE - 0.02, y + 1.2, ZL - 0.02));
+    push('lit', boxGeo(5.9, y + H - 0.02, BZ + 0.3, 6.9, y + H, ZL - 0.3));
+    // A walk-in shower at the east end.
+    const SX = 7.75;
+    push('ceramic', boxGeo(SX, y, BZ, XE - 0.03, y + 0.06, ZL - 0.03));
+    push('glass', boxGeo(SX - 0.02, y + 0.06, BZ, SX, y + 2.0, BZ + 0.75));
+    push('steel', boxGeo(XE - 0.07, y + 1.0, 8.4, XE - 0.03, y + 2.05, 8.44));
+    push('steel', boxGeo(XE - 0.3, y + 2.01, 8.4, XE - 0.03, y + 2.05, 8.44));
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), M.steel), XE - 0.3, y + 1.99, 8.42);
     const shower = hidden();
-    shower.scale.set(1.2, 2.0, 1.2);
-    shower.position.set(8.35, y + 1.0, 0.95);
+    shower.scale.set(1.2, 2.0, 1.3);
+    shower.position.set(8.4, y + 1.0, 8.45);
     interact(shower, {
       label: (h) => (h.distance < 2.5 ? 'Turn on the shower' : null),
       act: () => {
@@ -879,7 +886,7 @@ export function buildAtrium(ctx) {
         ctx.toast('Hot water rains down from the big shower head. Ahh. (You turn it off again.)', 3600);
       },
     });
-    // The toilet against the east wall, facing the room.
+    // The toilet against the gallery wall, facing the partition.
     const toilet = new THREE.Group();
     {
       const p = (geo, px, py, pz) => add(new THREE.Mesh(geo, M.ceramic), px, py, pz, toilet);
@@ -887,7 +894,8 @@ export function buildAtrium(ctx) {
       p(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 18), 0, 0.42, 0);
       p(new THREE.BoxGeometry(0.2, 0.42, 0.44), 0.24, 0.62, 0);
     }
-    add(toilet, XE - 0.36, y, 2.55);
+    toilet.rotation.y = -Math.PI / 2; // the tank against the wall
+    add(toilet, 6.7, y, ZL - 0.36);
     interact(toilet, {
       label: (h) => (h.distance < 2.5 ? 'Flush the toilet' : null),
       act: () => {
@@ -895,27 +903,25 @@ export function buildAtrium(ctx) {
         ctx.toast('Whoooosh!', 1800);
       },
     });
-    // A vanity with a basin and a mirror on the west wall.
-    push('wood', boxGeo(BX + 0.05, y, 1.0, BX + 0.6, y + 0.82, 2.0));
-    push('ceramic', boxGeo(BX + 0.05, y + 0.82, 0.98, BX + 0.62, y + 0.86, 2.02));
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.12, 20), M.ceramic), BX + 0.35, y + 0.92, 1.5);
-    push('steel', boxGeo(BX + 0.07, y + 0.86, 1.47, BX + 0.11, y + 1.12, 1.53));
-    push('steel', boxGeo(BX + 0.07, y + 1.08, 1.47, BX + 0.22, y + 1.12, 1.53));
-    push('mirror', boxGeo(BX + 0.05, y + 1.2, 1.05, BX + 0.065, y + 2.0, 1.95));
+    // A vanity with a basin, and a mirror on the partition.
+    push('wood', boxGeo(4.9, y, BZ, 5.9, y + 0.82, BZ + 0.5));
+    push('ceramic', boxGeo(4.88, y + 0.82, BZ, 5.92, y + 0.86, BZ + 0.52));
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.12, 20), M.ceramic), 5.4, y + 0.92, BZ + 0.28);
+    push('steel', boxGeo(5.37, y + 0.86, BZ + 0.02, 5.43, y + 1.12, BZ + 0.06));
+    push('steel', boxGeo(5.37, y + 1.08, BZ + 0.02, 5.43, y + 1.12, BZ + 0.17));
+    push('mirror', boxGeo(4.95, y + 1.2, BZ, 5.85, y + 2.0, BZ + 0.015));
     // Its colliders.
-    solid(R_K, BX - 0.08, R.z0, BX + 0.08, BZ + 0.08);
-    solid(R_K, BX, BZ - 0.08, BD0, BZ + 0.08);
-    solid(R_K, BD1, BZ - 0.08, XE, BZ + 0.08);
-    solid(R_K, BD1 - 0.1, BZ - 0.88, BD1, BZ - 0.05);
-    solid(R_K, 7.64, R.z0, 7.74, 1.0);
-    solid(R_K, 7.7, 1.54, XE, 1.66);
-    solid(R_K, XE - 0.62, 2.3, XE, 2.8);
-    solid(R_K, BX, 0.98, BX + 0.64, 2.02);
-
+    solid(R_K, BW - 0.08, KB, XE, BZ + 0.03);
+    solid(R_K, BW - 0.08, BZ, BW + 0.08, BD0);
+    solid(R_K, BW - 0.08, BD1, BW + 0.08, ZL);
+    solid(R_K, BW + 0.05, BD1, BW + 0.9, BD1 + 0.1);
+    solid(R_K, SX - 0.05, BZ, SX + 0.03, BZ + 0.78);
+    solid(R_K, 6.45, ZL - 0.62, 6.95, ZL);
+    solid(R_K, 4.88, BZ, 5.92, BZ + 0.54);
     // --- the lounge: two couches facing each other across a coffee table,
     // each on its own rug (the far one is across the table from the pool table) ---
-    const LX = 4.6;
-    const LZ = 5.3;
+    const LX = 6.2;
+    const LZ = 4.4;
     for (const [rz, map] of [[LZ - 0.95, T.rug()], [LZ + 0.95, T.sarape()]]) {
       const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.5), std({ map, roughness: 1 })), LX, y + 0.008, rz);
       rug.rotation.x = -Math.PI / 2;
@@ -953,7 +959,7 @@ export function buildAtrium(ctx) {
       chair(cx - 0.68, cz, Math.PI / 2);
       chair(cx + 0.68, cz, -Math.PI / 2);
     }
-    for (const [cx, cz] of [[2.2, 6.0], [7.7, 6.7]]) {
+    for (const [cx, cz] of [[2.2, 6.0], [7.9, 1.4]]) {
       add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.9), M.wood), cx, y + 0.74, cz);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 10), M.dark), cx, y + 0.36, cz);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 20), M.dark), cx, y + 0.015, cz);
