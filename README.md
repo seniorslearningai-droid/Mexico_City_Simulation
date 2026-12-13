@@ -5,8 +5,8 @@ the (fictional) Air BnB, overlooking Paseo de la Reforma in
 Mexico City. Explore the suite, open things up, step out onto the balcony,
 and watch the city light up at night.
 
-Open **Places** at the top left to visit the room, stadium, castle, or
-Bandera Monumental. Choose **Zoo map** to travel to a marked zoo destination.
+Open **Places** at the top left to visit the room, stadium, castle,
+Bandera Monumental, or Xochimilco. Choose **Zoo map** to travel to a marked zoo destination.
 
 - **Go to stadium** — **Arena México**, the cathedral of lucha libre. No
   luchadores yet: just you, the ring, and (once you open the doors) a few
@@ -371,6 +371,7 @@ counts them, and the button bounces whenever you pick something up.
 | `js/tropical.js` | Chapultepec Zoo tropical forest: paths, 22 enclosures, cats, monkeys and the other animals, signs, zoo map |
 | `js/atm.js` | The bank vestibule and the ATM that trades the $20 bill for coins |
 | `js/bandera.js` | The Bandera Monumental plaza: flagpole, waving flag and its shadow, toy stalls, visitors |
+| `js/xochimilco.js` | The Xochimilco dock, with painted trajineras, market stalls, and a walkable pier |
 | `js/player.js` | Walking, collisions, stairs, sitting, hops into the ring |
 | `js/textures.js` | Procedural textures |
 | `js/audio.js` | Procedural sound |

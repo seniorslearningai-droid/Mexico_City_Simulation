@@ -14,6 +14,7 @@ import { buildForest, FOREST_SPAWN } from './forest.js';
 import { buildTropical, TROPICAL_SPAWN } from './tropical.js';
 import { buildAtm, ATM_SPAWN } from './atm.js';
 import { buildBandera, BANDERA_SPAWN, TOYS } from './bandera.js';
+import { buildXochimilco, XOCHIMILCO_SPAWN } from './xochimilco.js';
 import { Player } from './player.js';
 import { Sound } from './audio.js';
 import { MASKS, maskFace, drawPanda } from './textures.js';
@@ -666,7 +667,42 @@ const bandera = {
   },
 };
 
-const PLACES = [hotel, arena, aviary, pandas, coastal, axolotls, castle, forest, tropical, atmPlace, bandera];
+const xochimilcoWorld = buildXochimilco({ toast, complete, sit: (seat) => player.sit(seat), player: () => player });
+scene.add(xochimilcoWorld.group);
+const xochimilcoSky = new THREE.Color(0xc2deee);
+const xochimilcoFog = new THREE.Fog(0xc2deee, 34, 100);
+const xochimilco = {
+  id: 'xochimilco',
+  title: 'Xochimilco',
+  sub: 'Embarcadero · Canal dock',
+  chip: 'Xochimilco',
+  tasksTitle: 'Dock visit',
+  tasks: [
+    ['xoDock', 'Walk out onto the pier'],
+    ['xoShops', 'Browse a dockside shop'],
+    ['xoBoat', 'Sit aboard a trajinera'],
+  ],
+  done: new Set(),
+  root: xochimilcoWorld.group,
+  colliders: xochimilcoWorld.colliders,
+  floorAt: xochimilcoWorld.floorAt,
+  limit: xochimilcoWorld.limit,
+  spawn: XOCHIMILCO_SPAWN,
+  saved: null,
+  enter() {
+    xochimilcoWorld.group.visible = true;
+    scene.background = xochimilcoSky;
+    scene.fog = xochimilcoFog;
+    scene.environmentIntensity = 0.45;
+  },
+  exit() {
+    xochimilcoWorld.group.visible = false;
+    scene.background = null;
+    scene.fog = null;
+  },
+};
+
+const PLACES = [hotel, arena, aviary, pandas, coastal, axolotls, castle, forest, tropical, atmPlace, bandera, xochimilco];
 
 // ---------- $5 peso coins: pick them up, spend two per pressed coin ----------
 const wallet = { coins: 0, found: 0, bills: 0, billFound: false };
@@ -1358,6 +1394,11 @@ const DONE_TEXT = {
     title: '¡Hasta pronto, Bandera Monumental!',
     lede: 'You stood in the shadow of the giant flag and took home three traditional toys.',
   },
+  xochimilco: {
+    eyebrow: 'Dock visit',
+    title: '¡Hasta pronto, Xochimilco!',
+    lede: 'You explored the pier, visited the market, and sat aboard a painted trajinera.',
+  },
   atm: {
     eyebrow: 'Cambio listo',
     title: '¡Gracias por su visita!',
@@ -1641,6 +1682,9 @@ function frame(dt, draw = true) {
     atmWorld.update(dt);
   } else if (loc === bandera) {
     banderaWorld.update(dt);
+  } else if (loc === xochimilco) {
+    xochimilcoWorld.update(dt);
+    sound.aviary({ water: 0.13, calm: 0.6 });
   } else if (loc === tropical) {
     tropicalWorld.update(dt);
     sound.aviary(tropicalWorld.state);
