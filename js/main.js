@@ -14,7 +14,7 @@ import { buildForest, FOREST_SPAWN } from './forest.js';
 import { buildTropical, TROPICAL_SPAWN } from './tropical.js';
 import { buildAtm, ATM_SPAWN } from './atm.js';
 import { buildBandera, BANDERA_SPAWN, TOYS } from './bandera.js';
-import { buildXochimilco, XOCHIMILCO_SPAWN } from './xochimilco.js';
+import { bargainBoatFare, BOAT_OPENING_FARE, buildXochimilco, XOCHIMILCO_SPAWN } from './xochimilco.js';
 import { Player } from './player.js';
 import { Sound } from './audio.js';
 import { MASKS, maskFace, drawPanda } from './textures.js';
@@ -667,7 +667,9 @@ const bandera = {
   },
 };
 
-const xochimilcoWorld = buildXochimilco({ toast, complete, sit: (seat) => player.sit(seat), player: () => player });
+const xochimilcoWorld = buildXochimilco({
+  toast, complete, sit: (seat) => player.sit(seat), player: () => player, askForTrip: openBoatFare,
+});
 scene.add(xochimilcoWorld.group);
 const xochimilcoSky = new THREE.Color(0xc2deee);
 const xochimilcoFog = new THREE.Fog(0xc2deee, 34, 100);
@@ -696,6 +698,7 @@ const xochimilco = {
     scene.environmentIntensity = 0.45;
   },
   exit() {
+    xochimilcoWorld.endTrip();
     xochimilcoWorld.group.visible = false;
     scene.background = null;
     scene.fog = null;
@@ -1017,6 +1020,55 @@ const zooMapZoom = $('#zooMapZoom');
 const zooMapStops = zooMap.querySelectorAll('[data-zoo-stop]');
 let restoreMapPointerLock = false;
 
+const boatFare = $('#boatFare');
+const boatOffer = $('#boatOffer');
+const boatOfferValue = $('#boatOfferValue');
+const boatFarePay = $('#boatFarePay');
+let askingFare = BOAT_OPENING_FARE;
+let restoreBoatPointerLock = false;
+function showBoatFare(message, agreed = false) {
+  $('#boatFareReply').textContent = message;
+  $('#boatFareWallet').textContent = `You have $${wallet.coins * 5} pesos in coins.`;
+  boatFarePay.textContent = `Pay $${askingFare}`;
+  boatOffer.hidden = agreed;
+  if (agreed) boatFarePay.focus();
+}
+function openBoatFare() {
+  if (loc !== xochimilco || !state.playing || state.modal || state.traveling) return;
+  askingFare = BOAT_OPENING_FARE;
+  restoreBoatPointerLock = document.pointerLockElement === canvas;
+  keys.clear();
+  shiftDown = -1;
+  joy.x = joy.y = 0;
+  boatOffer.reset();
+  showBoatFare(`“¡Buenas! A trip on Carmen costs $${askingFare} pesos.”`);
+  state.modal = true;
+  boatFare.showModal();
+  if (restoreBoatPointerLock) document.exitPointerLock();
+}
+boatOffer.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!boatFare.open || !boatOffer.reportValidity()) return;
+  const offer = bargainBoatFare(askingFare, boatOfferValue.valueAsNumber);
+  askingFare = offer.asking;
+  showBoatFare(offer.message, offer.agreed);
+});
+boatFarePay.addEventListener('click', () => {
+  if (!boatFare.open || loc !== xochimilco) return;
+  if (!buyWithPesos(askingFare)) {
+    $('#boatFareReply').textContent = `“I’ll need $${askingFare} in coins. Look for pesos around the dock and come back.”`;
+    return;
+  }
+  boatFare.close();
+  xochimilcoWorld.startTrip();
+});
+$('#boatFareClose').addEventListener('click', () => boatFare.close());
+boatFare.addEventListener('close', () => {
+  state.modal = false;
+  if (restoreBoatPointerLock && state.playing && loc === xochimilco) relock();
+  restoreBoatPointerLock = false;
+});
+
 function openZooMap() {
   if (!state.started || state.modal || state.traveling || zooMap.open) return;
   closePlacesMenus();
@@ -1037,7 +1089,7 @@ zooMap.addEventListener('close', () => {
 });
 
 function useAction() {
-  if (!state.playing || hudPlaces.open || zooMap.open) return;
+  if (!state.playing || hudPlaces.open || zooMap.open || boatFare.open || player.seat?.boatTrip) return;
   if (player.seat) {
     if (player.seat.binoculars && focus) {
       focus.act(focusHit);
@@ -1062,7 +1114,7 @@ function toggleNight() {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (zooMap.open) return;
+  if (zooMap.open || boatFare.open) return;
   const openMenu = placesMenus.find((menu) => menu.open);
   if (openMenu) {
     if (e.code === 'Escape') {
@@ -1436,7 +1488,11 @@ function syncPlaceUI() {
   renderTasks();
 }
 async function travel(destId) {
-  if (state.traveling || !state.started) return;
+  if (state.traveling || !state.started || boatFare.open) return;
+  if (player.seat?.boatTrip) {
+    toast('The boat will return to the dock shortly.');
+    return;
+  }
   const dest = destId ? PLACES.find((p) => p.id === destId) : PLACES[(PLACES.indexOf(loc) + 1) % PLACES.length];
   if (!dest || dest === loc) return;
   state.traveling = true;
@@ -1550,6 +1606,8 @@ function updateFocus() {
     }
   } else if (player.seat && player.seat.photo) {
     text = '¡Sonríe! Say “queso”…';
+  } else if (player.seat?.boatTrip) {
+    text = 'Canal trip aboard Carmen';
   } else if (player.seat) {
     text = player.seat.arc ? (touch ? 'Move the joystick to jump' : 'Move or press E to jump!') : touch ? 'Move the joystick to get up' : 'Move or press E to get up';
   } else if (player.blend >= 1) {
@@ -1572,7 +1630,7 @@ function updateFocus() {
     promptText.textContent = text;
     promptEl.classList.toggle('show', !!text);
     promptEl.classList.toggle('seated', !!player.seat);
-    useBtn.classList.toggle('ready', !!focus || (!!player.seat && !player.seat.binoculars));
+    useBtn.classList.toggle('ready', !!focus || (!!player.seat && !player.seat.binoculars && !player.seat.boatTrip));
     document.body.classList.toggle('has-focus', !!focus);
   }
 }
@@ -1607,7 +1665,7 @@ function frame(dt, draw = true) {
   pendingYaw = 0;
   pendingPitch = 0;
 
-  if (state.playing && !state.traveling && !hudPlaces.open && !zooMap.open) {
+  if (state.playing && !state.traveling && !hudPlaces.open && !zooMap.open && !boatFare.open && !player.seat?.boatTrip) {
     const f = (has('KeyW') || has('ArrowUp') ? 1 : 0) - (has('KeyS') || has('ArrowDown') ? 1 : 0);
     const s = (has('KeyD') || has('ArrowRight') ? 1 : 0) - (has('KeyA') || has('ArrowLeft') ? 1 : 0);
     player.move.x = s + joy.x;
@@ -1628,7 +1686,7 @@ function frame(dt, draw = true) {
   avatar.position.set(player.pos.x, 0, player.pos.z);
   avatar.rotation.y = player.yaw;
 
-  if (state.playing && !hudPlaces.open && !zooMap.open) updateFocus();
+  if (state.playing && !hudPlaces.open && !zooMap.open && !boatFare.open) updateFocus();
   night += THREE.MathUtils.clamp(nightTarget - night, -dt * 0.45, dt * 0.45);
 
   if (loc === hotel) {
@@ -1683,7 +1741,7 @@ function frame(dt, draw = true) {
   } else if (loc === bandera) {
     banderaWorld.update(dt);
   } else if (loc === xochimilco) {
-    xochimilcoWorld.update(dt);
+    xochimilcoWorld.update(dt, state.playing && !state.modal && !zooMap.open);
     sound.aviary({ water: 0.13, calm: 0.6 });
   } else if (loc === tropical) {
     tropicalWorld.update(dt);

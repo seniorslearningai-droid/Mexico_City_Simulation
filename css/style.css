@@ -548,6 +548,24 @@ body.touch #toast { bottom: calc(176px + var(--safe-b)); }
   cursor: pointer;
 }
 .zoo-map-actions .cta { min-width: 0; height: 40px; padding: 0 17px; font-size: 14px; }
+#boatFare {
+  width: min(430px, calc(100% - 38px));
+  box-sizing: border-box;
+  max-height: calc(100dvh - 38px);
+  padding: 24px;
+  color: #23362d;
+  background: #fff7e4;
+  border: 2px solid #c58e49;
+  border-radius: 15px;
+}
+#boatFare::backdrop { background: rgba(17, 30, 28, 0.66); }
+#boatFare h2 { margin: 0; }
+#boatFare p { margin: 12px 0; }
+#boatFareWallet { color: #415a4c; font-size: 0.9rem; }
+.boat-offer-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+#boatFare > .boat-offer-row { margin-top: 17px; }
+#boatFare .cta { min-width: 0; height: auto; padding: 9px 14px; font-size: 0.9rem; }
+#boatOfferValue { width: 86px; border: 1px solid #765e49; border-radius: 6px; padding: 8px; font: inherit; }
 .zoo-map-instruction { margin: 0 0 9px; font-size: 14px; }
 .zoo-map-view { max-height: var(--map-height); overflow: auto; overscroll-behavior: contain; border-radius: 8px; }
 .zoo-map-art { position: relative; width: min(100%, calc(var(--map-height) * 1.5)); margin-inline: auto; }

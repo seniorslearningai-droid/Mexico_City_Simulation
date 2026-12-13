@@ -191,6 +191,23 @@
     </div>
   </section>
 
+  <dialog id="boatFare" aria-labelledby="boatFareTitle">
+    <h2 id="boatFareTitle">Boat trip with Rafael</h2>
+    <p id="boatFareReply" aria-live="polite"></p>
+    <p id="boatFareWallet"></p>
+    <form id="boatOffer">
+      <label for="boatOfferValue">Your offer in pesos</label>
+      <div class="boat-offer-row">
+        <input id="boatOfferValue" type="number" min="5" max="50" step="5" inputmode="numeric" required>
+        <button class="cta secondary" type="submit">Make an offer</button>
+      </div>
+    </form>
+    <div class="boat-offer-row">
+      <button id="boatFarePay" class="cta" type="button"></button>
+      <button id="boatFareClose" class="cta secondary" type="button">Walk away</button>
+    </div>
+  </dialog>
+
   <dialog id="zooMap" aria-labelledby="zooMapTitle">
     <header class="zoo-map-header">
       <h2 id="zooMapTitle">Chapultepec Zoo map</h2>

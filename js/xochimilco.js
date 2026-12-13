@@ -24,6 +24,19 @@ const PIER_HALF = 1.05;
 const LAND_LIMIT = 19;
 const WALK_Y = 0.32;
 const WATER_Y = -0.22;
+export const BOAT_OPENING_FARE = 50;
+const BOAT_MIN_FARE = 25;
+
+export function bargainBoatFare(asking, offer) {
+  if (offer < BOAT_MIN_FARE) {
+    return { asking, message: `“I can’t go that low, amigo. How about $${asking} pesos?”` };
+  }
+  const counter = Math.max(BOAT_MIN_FARE, asking - 5);
+  if (offer >= counter) {
+    return { asking: offer, agreed: true, message: `“Deal! $${offer} pesos for the trip.”` };
+  }
+  return { asking: counter, message: `“$${offer}? I could do $${counter} pesos. What do you say?”` };
+}
 
 function paintedTexture(width, height, draw) {
   const canvas = document.createElement('canvas');
@@ -90,6 +103,7 @@ export function buildXochimilco(ctx) {
   group.visible = false;
   const colliders = [];
   const boats = [];
+  let trip = null;
   const rand = T.rng(1174);
   const material = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...extra });
   const board = material(0xaf784b, { map: T.woodFloor() });
@@ -230,13 +244,16 @@ export function buildXochimilco(ctx) {
       };
     }
     boats.push({ boat, yaw, boardable });
+    return boat;
   }
 
+  let tripBoat;
   for (const [i, x] of [-16.5, -12.5, -8.5, -4.4, 2.6, 6.4, 10.2, 14].entries()) {
-    boat(i, x, -5.6, i === 4 ? 0 : (i % 3 - 1) * 0.075, i === 4);
+    const model = boat(i, x, -5.6, i === 4 ? 0 : (i % 3 - 1) * 0.075, i === 4);
+    if (i === 4) tripBoat = model;
   }
   boat(8, -10, -16.3, 1.1);
-  boat(9, 0, -18.5, -1.16);
+  boat(9, -3.5, -18.5, -0.3);
   boat(10, 12.2, -15.6, 1.23);
 
   const shops = [
@@ -278,6 +295,57 @@ export function buildXochimilco(ctx) {
   for (const x of [3.9, 6.7]) pole(group, post, x, 1.02, 1.3, 0.055, 1.96);
   colliders.push({ x0: 3.83, x1: 6.77, z0: 1.19, z1: 1.4 });
 
+  const worker = new THREE.Group();
+  worker.name = 'Rafael · Dock worker';
+  worker.position.set(1.85, WALK_Y, 0.62);
+  worker.rotation.y = -0.35;
+  group.add(worker);
+  const shirt = material(0x277966);
+  const trousers = material(0x354555);
+  const skin = material(0xb88056);
+  const straw = material(0xd3a653);
+  const shoe = material(0x433124);
+  const faceGeo = new THREE.SphereGeometry(1, 12, 8);
+  const head = mesh(worker, faceGeo, skin, 0, 1.58, 0);
+  head.scale.set(0.155, 0.18, 0.14);
+  pole(worker, straw, 0, 1.73, 0, 0.255, 0.047);
+  pole(worker, straw, 0, 1.8, 0, 0.16, 0.14);
+  pole(worker, shoe, 0, 1.754, 0, 0.164, 0.025);
+  const torso = pole(worker, shirt, 0, 1.105, 0, 0.18, 0.53);
+  torso.scale.z *= 0.73;
+  box(worker, straw, 0.075, 1.215, 0.138, 0.09, 0.06, 0.015);
+  for (const side of [-1, 1]) {
+    pole(worker, trousers, side * 0.096, 0.45, 0, 0.076, 0.8);
+    const arm = pole(worker, shirt, side * 0.23, 1.08, 0, 0.059, 0.43);
+    arm.rotation.z = side * 0.15;
+    mesh(worker, new THREE.SphereGeometry(0.052, 8, 6), skin, side * 0.263, 0.84, 0);
+    box(worker, shoe, side * 0.096, 0.058, 0.041, 0.15, 0.1, 0.26);
+    mesh(worker, new THREE.SphereGeometry(0.014, 6, 4), shoe, side * 0.052, 1.615, 0.126);
+  }
+  worker.userData.interact = {
+    label: (hit) => hit.distance < 3.6 ? 'Ask Rafael for a boat trip' : null,
+    act: ctx.askForTrip,
+  };
+  colliders.push({ x: worker.position.x, z: worker.position.z, r: 0.29 });
+
+  const berth = tripBoat.position.clone();
+  const seatOnBoat = new THREE.Vector3(0, 1.85, 2.32);
+  const tripDuration = 28;
+  function startTrip() {
+    const eye = seatOnBoat.clone().add(berth);
+    trip = { eye, elapsed: 0 };
+    ctx.sit({ eye, yaw: 0, pitch: 0.04, calm: true, boatTrip: true });
+    ctx.toast('¡Vámonos! Carmen is leaving the dock.');
+  }
+  function endTrip() {
+    if (!trip) return;
+    trip = null;
+    tripBoat.position.copy(berth);
+    tripBoat.rotation.set(0, 0, 0);
+    const player = ctx.player();
+    if (player.seat?.boatTrip) player.stand();
+  }
+
   const limit = (pos, radius) => {
     pos.x = THREE.MathUtils.clamp(pos.x, -LAND_LIMIT + radius, LAND_LIMIT - radius);
     pos.z = Math.min(pos.z, 10.6 - radius);
@@ -290,7 +358,7 @@ export function buildXochimilco(ctx) {
     }
   };
   let time = 0;
-  function update(dt) {
+  function update(dt, playing) {
     time += dt;
     waterMap.offset.set(time * 0.028, time * 0.007);
     boats.forEach(({ boat, yaw, boardable }, i) => {
@@ -301,6 +369,19 @@ export function buildXochimilco(ctx) {
     });
     const p = ctx.player().pos;
     if (p.z < -2.5 && Math.abs(p.x) < PIER_HALF) ctx.complete('xoDock');
+    if (trip && playing) {
+      trip.elapsed = Math.min(tripDuration, trip.elapsed + dt);
+      const u = trip.elapsed / tripDuration;
+      const distance = 0.5 - 0.5 * Math.cos(u * 2 * Math.PI);
+      tripBoat.position.set(berth.x + 0.48 * distance, berth.y + Math.sin(u * 35) * 0.024 * distance, berth.z - 11.6 * distance);
+      tripBoat.rotation.z = Math.sin(u * 26) * 0.014 * distance;
+      tripBoat.updateMatrixWorld(true);
+      trip.eye.copy(seatOnBoat).applyMatrix4(tripBoat.matrixWorld);
+      if (u === 1) {
+        endTrip();
+        ctx.toast('Back at the dock. ¡Gracias por viajar con nosotros!');
+      }
+    }
   }
-  return { group, colliders, floorAt: () => WALK_Y, limit, update };
+  return { group, colliders, floorAt: () => WALK_Y, limit, update, startTrip, endTrip };
 }
