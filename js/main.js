@@ -146,6 +146,9 @@ function graphicsTrouble(title, note) {
 // tabs open, or its graphics process just restarted), so try a few lighter
 // settings before giving up.
 let renderer;
+let glWhy = '';
+canvas.addEventListener('webglcontextcreationerror', (e) => { if (e.statusMessage) glWhy = e.statusMessage; });
+const glTries = () => { try { return Number(sessionStorage.getItem('glTries')) || 0; } catch { return 2; } };
 for (const options of [
   { antialias: true, powerPreference: 'high-performance' },
   { antialias: true },
@@ -159,8 +162,31 @@ for (const options of [
   }
 }
 if (!renderer) {
-  graphicsTrouble('Try again', 'The 3D graphics (WebGL) couldn’t start. Close other tabs with 3D pages or games, then press Try again. If it keeps happening, restart the browser or turn on hardware acceleration in its settings.');
-  throw new Error('WebGL is not available');
+  // Often it's only a moment's refusal: quietly reload once or twice first.
+  if (glTries() < 2) {
+    try { sessionStorage.setItem('glTries', String(glTries() + 1)); } catch {}
+    $('#startBtn').textContent = 'Starting the 3D graphics…';
+    setTimeout(() => location.reload(), 1500);
+  } else {
+    try { sessionStorage.removeItem('glTries'); } catch {}
+    graphicsTrouble('Try again', 'The 3D graphics (WebGL) couldn’t start. Close other tabs with 3D pages or games, then press Try again. If it keeps happening, fully close and reopen the browser (it can block 3D for a site after the graphics card resets), and check that hardware acceleration is on in its settings.'
+      + (glWhy ? ` (The browser says: “${glWhy}”)` : ''));
+  }
+  throw new Error('WebGL is not available' + (glWhy ? `: ${glWhy}` : ''));
+}
+try { sessionStorage.removeItem('glTries'); } catch {}
+// While the shaders for a place are compiling in the background, don't draw
+// it: drawing would force them all to compile at once, which can freeze the
+// graphics card long enough for the browser to reset it (and then block 3D).
+let compiling = false;
+async function compileInBackground() {
+  compiling = true;
+  try {
+    await Promise.race([renderer.compileAsync(scene, camera), wait(10000)]);
+  } catch (err) {
+    console.warn('Shader warm-up failed', err);
+  }
+  compiling = false;
 }
 // If the graphics drop out mid-game (the browser reclaims the GPU), ask for
 // them back; three.js rebuilds everything when they return.
@@ -175,12 +201,12 @@ canvas.addEventListener('webglcontextrestored', () => {
   const p = $('#glNote');
   if (p) p.remove();
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, touch ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // (the soft kind makes every lit shader much bigger)
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -1548,7 +1574,9 @@ async function travel(destId) {
   $('#fade .sub').textContent = dest.sub;
   fadeEl.classList.add('show');
   await wait(650);
-  arrive(dest);
+  arrive(dest, true);
+  await compileInBackground();
+  renderer.render(scene, camera);
   await wait(250);
   fadeEl.classList.remove('show');
   state.traveling = false;
@@ -1606,7 +1634,7 @@ async function travel(destId) {
   }
 }
 // Swap the world over to another place (while the screen is faded out).
-function arrive(dest) {
+function arrive(dest, later = false) {
   loc.saved = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch };
   loc.exit();
   dest.enter();
@@ -1622,7 +1650,10 @@ function arrive(dest) {
   pandaWorld.dirty = true;
   coastalWorld.dirty = true;
   room.dirty = true;
-  // Build the new place's shaders while the screen is still dark.
+  // Build the new place's shaders while the screen is still dark (travel
+  // does it in the background instead).
+  updateLightPool();
+  if (later) return;
   renderer.compile(scene, camera);
   renderer.render(scene, camera);
 }
@@ -1833,7 +1864,10 @@ function frame(dt, draw = true) {
     }, 1600);
   }
 
-  if (draw) renderer.render(scene, camera);
+  if (draw && !compiling) {
+    updateLightPool();
+    renderer.render(scene, camera);
+  }
 }
 
 // Show the souvenir coin you just pressed.
@@ -1887,7 +1921,82 @@ if (new URLSearchParams(location.search).has('debug')) {
   };
 }
 
+// ---------- light pool ----------
+// Every lamp in the game (point lights and spotlights without shadows) is
+// taken out of the scene, and a small, fixed set of lights stands in for the
+// ones nearest you each frame. A shader has to loop over every light, so a
+// place with dozens of lamps made huge shaders that took seconds to build on
+// some graphics cards (long enough for the browser to reset the GPU and
+// then block WebGL); and because the number never changes, travelling
+// doesn't force them all to be rebuilt either.
+const POOL = { point: 4, spot: 2 };
+const pooled = [];
+scene.traverse((o) => {
+  if ((o.isPointLight || o.isSpotLight) && !o.castShadow && o.parent) pooled.push(o);
+});
+for (const l of pooled) {
+  l.userData.home = l.parent;
+  l.parent.remove(l);
+}
+const poolPoint = Array.from({ length: POOL.point }, () => {
+  const l = new THREE.PointLight(0xffffff, 0);
+  scene.add(l);
+  return l;
+});
+const poolSpot = Array.from({ length: POOL.spot }, () => {
+  const l = new THREE.SpotLight(0xffffff, 0);
+  scene.add(l, l.target);
+  return l;
+});
+const lampPos = new THREE.Vector3();
+const eyePos = new THREE.Vector3();
+function lampShown(l) {
+  if (!l.visible || l.intensity <= 0) return false;
+  let o = l.userData.home;
+  for (; o; o = o.parent) {
+    if (!o.visible) return false;
+    if (o === scene) return true;
+  }
+  return false;
+}
+function updateLightPool() {
+  camera.getWorldPosition(eyePos);
+  const near = { point: [], spot: [] };
+  for (const l of pooled) {
+    if (!lampShown(l)) continue;
+    const home = l.userData.home;
+    home.updateWorldMatrix(true, false);
+    lampPos.copy(l.position).applyMatrix4(home.matrixWorld);
+    const d = lampPos.distanceTo(eyePos) - (l.distance || 0) * 0.15;
+    near[l.isSpotLight ? 'spot' : 'point'].push({ l, d, x: lampPos.x, y: lampPos.y, z: lampPos.z });
+  }
+  for (const kind of ['point', 'spot']) {
+    const list = near[kind].sort((a, b) => a.d - b.d);
+    const stand = kind === 'point' ? poolPoint : poolSpot;
+    stand.forEach((p, i) => {
+      const c = list[i];
+      if (!c) {
+        p.intensity = 0;
+        return;
+      }
+      const l = c.l;
+      p.position.set(c.x, c.y, c.z);
+      p.color.copy(l.color);
+      p.intensity = l.intensity;
+      p.distance = l.distance;
+      p.decay = l.decay;
+      if (kind === 'spot') {
+        p.angle = l.angle;
+        p.penumbra = l.penumbra;
+        l.target.getWorldPosition(p.target.position);
+      }
+    });
+  }
+}
+updateLightPool();
+
 syncPlaceUI();
+await compileInBackground();
 $('#startBtn').disabled = false;
 $('#startBtn').textContent = 'Enter suite 602';
 document.body.classList.add('ready');
