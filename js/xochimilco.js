@@ -546,34 +546,35 @@ export function buildXochimilco(ctx) {
   const marketCoins = [7.4, 9.1, 11.05, 13.1, 15.4, 17.3, 19.5, 21.5].map((dx) =>
     [MARKET_EDGE + dx, MARKET_Z + (dx % 2 < 1 ? -1.4 : 0.8)]);
 
-  const worker = new THREE.Group();
-  worker.name = 'Rafael · Dock worker';
   const workerHome = new THREE.Vector3(ROW_X[0] + GUIDE_OFFSET + 0.58, WALK_Y, 0.55);
-  worker.position.copy(workerHome);
-  worker.rotation.y = -0.35;
-  group.add(worker);
-  const shirt = material(0x277966);
   const trousers = material(0x354555);
   const skin = material(0xb88056);
   const straw = material(0xd3a653);
   const shoe = material(0x433124);
   const faceGeo = new THREE.SphereGeometry(1, 12, 8);
-  const head = mesh(worker, faceGeo, skin, 0, 1.58, 0);
-  head.scale.set(0.155, 0.18, 0.14);
-  pole(worker, straw, 0, 1.73, 0, 0.255, 0.047);
-  pole(worker, straw, 0, 1.8, 0, 0.16, 0.14);
-  pole(worker, shoe, 0, 1.754, 0, 0.164, 0.025);
-  const torso = pole(worker, shirt, 0, 1.105, 0, 0.18, 0.53);
-  torso.scale.z *= 0.73;
-  box(worker, straw, 0.075, 1.215, 0.138, 0.09, 0.06, 0.015);
-  for (const side of [-1, 1]) {
-    pole(worker, trousers, side * 0.096, 0.45, 0, 0.076, 0.8);
-    const arm = pole(worker, shirt, side * 0.23, 1.08, 0, 0.059, 0.43);
-    arm.rotation.z = side * 0.15;
-    mesh(worker, new THREE.SphereGeometry(0.052, 8, 6), skin, side * 0.263, 0.84, 0);
-    box(worker, shoe, side * 0.096, 0.058, 0.041, 0.15, 0.1, 0.26);
-    mesh(worker, new THREE.SphereGeometry(0.014, 6, 4), shoe, side * 0.052, 1.615, 0.126);
+  function dockWorker(name, position, yaw, shirtColor) {
+    const person = new THREE.Group();
+    const shirt = material(shirtColor);
+    person.name = name;
+    person.position.copy(position);
+    person.rotation.y = yaw;
+    group.add(person);
+    mesh(person, faceGeo, skin, 0, 1.58, 0).scale.set(0.155, 0.18, 0.14);
+    pole(person, straw, 0, 1.73, 0, 0.255, 0.047);
+    pole(person, straw, 0, 1.8, 0, 0.16, 0.14);
+    pole(person, shoe, 0, 1.754, 0, 0.164, 0.025);
+    pole(person, shirt, 0, 1.105, 0, 0.18, 0.53).scale.z *= 0.73;
+    box(person, straw, 0.075, 1.215, 0.138, 0.09, 0.06, 0.015);
+    for (const side of [-1, 1]) {
+      pole(person, trousers, side * 0.096, 0.45, 0, 0.076, 0.8);
+      pole(person, shirt, side * 0.23, 1.08, 0, 0.059, 0.43).rotation.z = side * 0.15;
+      mesh(person, faceGeo, skin, side * 0.263, 0.84, 0).scale.setScalar(0.052);
+      box(person, shoe, side * 0.096, 0.058, 0.041, 0.15, 0.1, 0.26);
+      mesh(person, faceGeo, shoe, side * 0.052, 1.615, 0.126).scale.setScalar(0.014);
+    }
+    return person;
   }
+  const worker = dockWorker('Rafael · Dock worker', workerHome, -0.35, 0x277966);
   worker.userData.interact = {
     label: (hit) => hit.distance < 3.6 ? (passageBooked ? 'Ask Rafael where to go' : 'Ask Rafael for a boat trip') : null,
     act() {
@@ -583,6 +584,91 @@ export function buildXochimilco(ctx) {
   };
   const workerCollider = { x: workerHome.x, z: workerHome.z, r: 0.29, off: false };
   colliders.push(workerCollider);
+
+  const restroomPrice = 5;
+  const restroomX = 14.3;
+  const restroomFront = 4.6;
+  const restroom = new THREE.Group();
+  restroom.name = 'Dock restroom';
+  restroom.position.set(restroomX, WALK_Y, restroomFront);
+  group.add(restroom);
+  const stucco = material(0xe4c989);
+  const tile = material(0x318078);
+  const white = material(0xfff9e9);
+  const metal = material(0x8d9b95, { metalness: 0.45 });
+  const addWall = (x, z, w, d) => {
+    box(restroom, stucco, x, 1.26, z, w, 2.52, d);
+    box(restroom, tile, x, 0.41, z, w + 0.025, 0.82, d + 0.025);
+    const wx = restroomX + x;
+    const wz = restroomFront + z;
+    colliders.push({ x0: wx - w / 2, x1: wx + w / 2, z0: wz - d / 2, z1: wz + d / 2 });
+  };
+  addWall(-2.12, 1.7, 0.18, 3.4);
+  addWall(2.12, 1.7, 0.18, 3.4);
+  addWall(0, 3.35, 4.24, 0.18);
+  addWall(-1.12, 0, 2.0, 0.18);
+  addWall(1.72, 0, 0.8, 0.18);
+  box(restroom, stucco, 0.6, 2.31, 0, 1.44, 0.42, 0.18);
+  box(restroom, tile, 0, 2.58, 1.68, 4.55, 0.18, 3.72);
+  box(restroom, white, 0, 0.013, 1.67, 4.08, 0.026, 3.29);
+  label(restroom, 'BAÑOS', 'Restroom · $5 pesos', 2.14, 0.58, -0.84, 2.03, -0.107, Math.PI);
+  const door = new THREE.Group();
+  door.position.set(1.32, 0, 0);
+  restroom.add(door);
+  box(door, tile, -0.72, 1.04, 0, 1.42, 2.08, 0.08);
+  box(door, metal, -1.23, 1.04, -0.064, 0.16, 0.045, 0.075);
+  const threshold = { x0: restroomX - 0.12, x1: restroomX + 1.32, z0: restroomFront - 0.07, z1: restroomFront + 0.07 };
+  colliders.push(threshold);
+  let admission = 'closed';
+  door.userData.interact = {
+    label: (hit) => admission === 'closed' && hit.distance < 2.5 ? 'Restroom locked · pay the attendant' : null,
+    act() { ctx.toast('Ask the attendant at the restroom entrance. Admission is $5 pesos.'); },
+  };
+  // A toilet against the back wall and a sink under the mirror.
+  box(restroom, white, -1.24, 0.66, 3.03, 0.48, 0.62, 0.27);
+  pole(restroom, white, -1.24, 0.21, 2.68, 0.19, 0.36);
+  const bowl = pole(restroom, white, -1.24, 0.38, 2.65, 0.26, 0.17);
+  bowl.scale.z *= 1.24;
+  pole(restroom, material(0xabc9c7), -1.24, 0.47, 2.65, 0.165, 0.016).scale.z *= 1.3;
+  box(restroom, white, 1.15, 0.76, 2.98, 0.8, 0.18, 0.51);
+  pole(restroom, white, 1.15, 0.37, 3.02, 0.12, 0.73);
+  pole(restroom, metal, 1.15, 0.94, 3.12, 0.027, 0.18);
+  box(restroom, material(0xa3c6cf, { metalness: 0.45 }), 1.15, 1.47, 3.237, 0.65, 0.7, 0.056);
+  colliders.push(
+    { x0: restroomX - 1.56, x1: restroomX - 0.92, z0: restroomFront + 2.3, z1: restroomFront + 3.19 },
+    { x0: restroomX + 0.75, x1: restroomX + 1.55, z0: restroomFront + 2.72, z1: restroomFront + 3.23 },
+  );
+  const attendant = dockWorker('Lucía · Restroom attendant',
+    new THREE.Vector3(restroomX - 0.95, WALK_Y, restroomFront - 0.73), Math.PI, 0xb45665);
+  box(attendant, white, 0.268, 0.82, 0.057, 0.125, 0.115, 0.023).rotation.z = 0.23;
+  colliders.push({ x: attendant.position.x, z: attendant.position.z, r: 0.27 });
+  attendant.userData.interact = {
+    label: (hit) => hit.distance < 2.8 ? (admission === 'closed' ? 'Pay Lucía $5 pesos' : 'Talk to Lucía') : null,
+    act() {
+      if (admission !== 'closed') {
+        ctx.toast('“You’re all set. The restroom is open.”');
+        return;
+      }
+      if (!ctx.buy(restroomPrice)) {
+        ctx.toast('“The restroom is $5 pesos. Look for a coin around the dock.”');
+        return;
+      }
+      admission = 'admitted';
+      ctx.giveToiletPaper();
+      ctx.toast('Lucía hands you a piece of toilet paper and opens the restroom.');
+    },
+  };
+  function updateRestroom(pos, dt) {
+    if (admission === 'admitted' && Math.abs(pos.x - restroomX) < 2.06 &&
+      pos.z > restroomFront + 0.32 && pos.z < restroomFront + 3.35) {
+      admission = 'inside';
+    } else if (admission === 'inside' && pos.z < restroomFront - 0.34) {
+      admission = 'closed';
+    }
+    const target = admission === 'closed' ? 0 : Math.PI / 2;
+    door.rotation.y = THREE.MathUtils.lerp(door.rotation.y, target, 1 - Math.exp(-dt * 10));
+    threshold.off = admission !== 'closed' && door.rotation.y > 1.2;
+  }
 
   function moveGuide(x, y, z, arc = 0) {
     const to = new THREE.Vector3(x, y, z);
@@ -780,6 +866,7 @@ export function buildXochimilco(ctx) {
       if (u === 1) guideMoves.shift();
     }
     const p = ctx.player().pos;
+    updateRestroom(p, dt);
     if (p.z < -2.5 && Math.abs(p.x) < PIER_HALF) ctx.complete('xoDock');
     const viewZ = trip ? tripBoat.position.z : p.z;
     birds.update(time, viewZ);

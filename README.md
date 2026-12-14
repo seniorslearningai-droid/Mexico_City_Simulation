@@ -11,6 +11,8 @@ Bandera Monumental, or Xochimilco. Choose **Zoo map** to travel to a marked zoo 
 At Xochimilco, ask Rafael at the dock for a ride on Carmen. You can pay
 his opening fare or make an offer in five-peso increments. Look around
 the dock for coins. Once you book, follow him across a row of five boats.
+At the first dock, pay Lucía $5 pesos to use the restroom. She gives you
+one piece of toilet paper, which goes in your backpack.
 Walk across each deck and keep moving at the edge to hop the gaps.
 Carmen drifts 200 meters downstream past passenger boats and houses on
 both banks. You can walk along either side of the tables during the ride.
