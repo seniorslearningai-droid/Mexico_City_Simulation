@@ -15,6 +15,8 @@ Walk across each deck and keep moving at the edge to hop the gaps.
 Carmen drifts 200 meters downstream past passenger boats and houses on
 both banks. Step off at the canal market to buy food or take the return
 shuttle to the first dock.
+Look for Eurasian moorhens swimming near the banks and great egrets,
+tricolored herons, and green herons along the water's edge.
 
 - **Go to stadium** — **Arena México**, the cathedral of lucha libre. No
   luchadores yet: just you, the ring, and (once you open the doors) a few

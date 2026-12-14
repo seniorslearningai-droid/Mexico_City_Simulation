@@ -1,6 +1,7 @@
 // The Xochimilco dock, with painted trajineras and canalside market stalls.
 import * as THREE from 'three';
 import * as T from './textures.js';
+import { buildCanalBirds } from './xochimilco-birds.js';
 
 export const XOCHIMILCO_SPAWN = { x: 0, z: 5.2, yaw: -0.1, pitch: 0.03 };
 
@@ -421,6 +422,7 @@ export function buildXochimilco(ctx) {
     if (i % 2 === 0) passenger(hull, -0.45, 2.32, Math.PI, i + 3);
     passengerBoats.push({ hull, z, facing, lane });
   }
+  const birds = buildCanalBirds(group, (side, z) => canalCenter(z) + side * canalHalfWidth(z), WATER_Y);
 
   const shops = [
     { x: -11, title: 'ANTOJITOS', sub: 'Snacks and drinks', color: 0xc44b2d, message: 'Warm elotes and colorful aguas frescas are on the counter.' },
@@ -767,6 +769,7 @@ export function buildXochimilco(ctx) {
       }
     }
     const viewZ = trip ? tripBoat.position.z : p.z;
+    birds.update(time, viewZ);
     for (const { stretch, z } of riverside) stretch.visible = Math.abs(z - viewZ) < 103;
     for (const [i, { hull, z, facing, lane }] of passengerBoats.entries()) {
       hull.visible = Math.abs(z - viewZ) < 100;
