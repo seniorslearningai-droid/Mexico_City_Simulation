@@ -738,7 +738,7 @@ const bandera = {
 };
 
 const xochimilcoWorld = buildXochimilco({
-  toast, complete, sit: (seat) => player.sit(seat), hop: (landing) => player.warp(landing),
+  toast, complete, hop: (landing) => player.warp(landing),
   place: (landing) => player.place(landing), player: () => player, askForTrip: openBoatFare, buy: buyWithPesos,
   dockTransfer: (title, arrive) => fadeThrough('Xochimilco', title, arrive),
 });
@@ -1163,7 +1163,11 @@ zooMap.addEventListener('close', () => {
 });
 
 function useAction() {
-  if (!state.playing || hudPlaces.open || zooMap.open || boatFare.open || player.seat?.boatTrip) return;
+  if (!state.playing || hudPlaces.open || zooMap.open || boatFare.open) return;
+  if (loc === xochimilco && xochimilcoWorld.aboard) {
+    xochimilcoWorld.stepOff();
+    return;
+  }
   if (player.seat) {
     if (player.seat.binoculars && focus) {
       focus.act(focusHit);
@@ -1240,7 +1244,7 @@ window.addEventListener('keyup', (e) => {
   if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && shiftDown > 0) {
     const held = performance.now() - shiftDown;
     shiftDown = -1;
-    if (held < 220 && state.playing && !state.traveling && player.blend >= 1 && player.dash()) sound.whoosh();
+    if (held < 220 && state.playing && !state.traveling && !xochimilcoWorld.aboard && player.blend >= 1 && player.dash()) sound.whoosh();
   }
 });
 let pendingYaw = 0;
@@ -1563,8 +1567,8 @@ function syncPlaceUI() {
 }
 async function travel(destId) {
   if (state.traveling || !state.started || boatFare.open) return;
-  if (player.seat?.boatTrip) {
-    toast('The boat will return to the dock shortly.');
+  if (xochimilcoWorld.cruising) {
+    toast('You can switch places when Carmen reaches the dock.');
     return;
   }
   const dest = destId ? PLACES.find((p) => p.id === destId) : PLACES[(PLACES.indexOf(loc) + 1) % PLACES.length];
@@ -1689,8 +1693,8 @@ function updateFocus() {
     }
   } else if (player.seat && player.seat.photo) {
     text = '¡Sonríe! Say “queso”…';
-  } else if (player.seat?.boatTrip) {
-    text = 'Canal trip aboard Carmen';
+  } else if (loc === xochimilco && xochimilcoWorld.aboard) {
+    text = xochimilcoWorld.cruising ? 'Walk around Carmen during the canal trip' : (touch ? 'Tap to step back to the boat row' : 'Press E to step back to the boat row');
   } else if (player.seat) {
     text = player.seat.arc ? (touch ? 'Move the joystick to jump' : 'Move or press E to jump!') : touch ? 'Move the joystick to get up' : 'Move or press E to get up';
   } else if (player.blend >= 1) {
@@ -1713,7 +1717,8 @@ function updateFocus() {
     promptText.textContent = text;
     promptEl.classList.toggle('show', !!text);
     promptEl.classList.toggle('seated', !!player.seat);
-    useBtn.classList.toggle('ready', !!focus || (!!player.seat && !player.seat.binoculars && !player.seat.boatTrip));
+    useBtn.classList.toggle('ready', !!focus || (!!player.seat && !player.seat.binoculars) ||
+      (loc === xochimilco && xochimilcoWorld.aboard && !xochimilcoWorld.cruising));
     document.body.classList.toggle('has-focus', !!focus);
   }
 }
@@ -1748,12 +1753,12 @@ function frame(dt, draw = true) {
   pendingYaw = 0;
   pendingPitch = 0;
 
-  if (state.playing && !state.traveling && !hudPlaces.open && !zooMap.open && !boatFare.open && !player.seat?.boatTrip) {
+  if (state.playing && !state.traveling && !hudPlaces.open && !zooMap.open && !boatFare.open) {
     const f = (has('KeyW') || has('ArrowUp') ? 1 : 0) - (has('KeyS') || has('ArrowDown') ? 1 : 0);
     const s = (has('KeyD') || has('ArrowRight') ? 1 : 0) - (has('KeyA') || has('ArrowLeft') ? 1 : 0);
     player.move.x = s + joy.x;
     player.move.y = f + joy.y;
-    player.run = has('ShiftLeft') || has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.97;
+    player.run = !xochimilcoWorld.aboard && (has('ShiftLeft') || has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.97);
   } else {
     player.move.x = player.move.y = 0;
     if (!state.started) {
@@ -1763,8 +1768,9 @@ function frame(dt, draw = true) {
       player.pitch = -0.04 + Math.sin(idleT * 0.11) * 0.05;
     }
   }
+  if (loc === xochimilco && state.playing && !state.modal && !state.traveling && !zooMap.open) xochimilcoWorld.updateTrip(dt);
   if (!hudPlaces.open && !zooMap.open) player.update(dt);
-  if (loc !== hotel && loc !== atmPlace) pesos.update(loc, player.pos, t);
+  if (loc !== hotel && loc !== atmPlace && !xochimilcoWorld.aboard) pesos.update(loc, player.pos, t);
   avatar.visible = !player.seat && loc === hotel;
   avatar.position.set(player.pos.x, 0, player.pos.z);
   avatar.rotation.y = player.yaw;

@@ -13,7 +13,8 @@ his opening fare or make an offer in five-peso increments. Look around
 the dock for coins. Once you book, follow him across a row of five boats.
 Walk across each deck and keep moving at the edge to hop the gaps.
 Carmen drifts 200 meters downstream past passenger boats and houses on
-both banks. Step off at the canal market to buy food or take the return
+both banks. You can walk along either side of the tables during the ride.
+Step off at the canal market to buy food or take the return
 shuttle to the first dock.
 Look for Eurasian moorhens swimming near the banks and great egrets,
 tricolored herons, and green herons along the water's edge.

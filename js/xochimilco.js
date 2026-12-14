@@ -34,6 +34,8 @@ const GUIDE_OFFSET = 2.25;
 const CANAL_END = -254;
 const TRIP_DISTANCE = 200;
 const TRIP_SECONDS = 95;
+const CARMEN_BEAM = 1.56;
+const CARMEN_EYE = 1.36;
 const MARKET_Z = ROW_START - (ROW_SIZE - 1) * ROW_SPACING - TRIP_DISTANCE;
 const FLOATING_NAMES = ['ISABEL', 'TERESA', 'VIOLETA', 'LUCÍA', 'JACINTA', 'INES', 'VALENTINA', 'ALMA', 'OLIVIA', 'PERLA', 'NATALIA', 'VERÓNICA', 'LOLA', 'CLARA'];
 
@@ -127,6 +129,7 @@ export function buildXochimilco(ctx) {
   const riverside = [];
   const passengerBoats = [];
   let trip = null;
+  let aboard = null;
   let deck = null;
   let atMarket = false;
   let passageBooked = false;
@@ -253,6 +256,9 @@ export function buildXochimilco(ctx) {
     boat.position.set(x, -0.09, z);
     boat.rotation.y = yaw;
     group.add(boat);
+    const deckwork = new THREE.Group();
+    deckwork.scale.x = dining ? CARMEN_BEAM : 1;
+    boat.add(deckwork);
     const hull = material(paint);
     const yellow = material(gold);
     const detail = material(trim);
@@ -261,18 +267,20 @@ export function buildXochimilco(ctx) {
     for (const [px, pz] of [[0.7,-4.22],[1.23,-3.25],[1.23,3.25],[0.7,4.22],[-0.7,4.22],[-1.23,3.25],[-1.23,-3.25]]) shape.lineTo(px, pz);
     shape.closePath();
     const flatHull = new THREE.ExtrudeGeometry(shape, { depth: 0.43, bevelEnabled: false }).rotateX(-Math.PI / 2);
-    mesh(boat, flatHull, hull, 0, -0.27, 0);
-    mesh(boat, new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), yellow, 0, 0.17, 0);
+    mesh(deckwork, flatHull, hull, 0, -0.27, 0);
+    mesh(deckwork, new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), yellow, 0, 0.17, 0);
     for (const side of [-1, 1]) {
-      box(boat, yellow, side * 1.2, 0.26, 0, 0.08, 0.18, 6.56);
-      box(boat, detail, side * 1.24, 0.04, 0, 0.025, 0.074, 6.48);
-      for (const dz of [-2.95, -0.1, 2.75]) box(boat, yellow, side * 1.02, 1.27, dz, 0.085, 2.18, 0.085);
+      box(deckwork, yellow, side * 1.2, 0.26, 0, 0.08, 0.18, 6.56);
+      box(deckwork, detail, side * 1.24, 0.04, 0, 0.025, 0.074, 6.48);
+      for (const dz of [-2.95, -0.1, 2.75]) {
+        box(deckwork, yellow, side * (dining ? 1.19 : 1.02), 1.27, dz, 0.085, 2.18, 0.085);
+      }
       for (let i = 0; i < 5; i++) {
-        const panel = box(boat, i % 2 ? yellow : detail, side * (0.12 + i * 0.225), 2.38 - i * 0.035, -0.1, 0.247, 0.07, 5.83);
+        const panel = box(deckwork, i % 2 ? yellow : detail, side * (0.12 + i * 0.225), 2.38 - i * 0.035, -0.1, 0.247, 0.07, 5.83);
         panel.rotation.z = -side * 0.15;
       }
-      box(boat, detail, side * 1.12, 2.17, -0.1, 0.055, 0.18, 5.85);
-      box(boat, yellow, side * 1.145, 2.115, -0.1, 0.025, 0.045, 5.87);
+      box(deckwork, detail, side * 1.12, 2.17, -0.1, 0.055, 0.18, 5.85);
+      box(deckwork, yellow, side * 1.145, 2.115, -0.1, 0.025, 0.045, 5.87);
     }
     if (crossing) {
       // Low benches at the ends leave a clear path between the two hop points.
@@ -311,9 +319,9 @@ export function buildXochimilco(ctx) {
     }
     const signMat = new THREE.MeshBasicMaterial({ map: trajineraSign(name, paint, gold, trim), alphaTest: 0.5, toneMapped: false });
     for (const side of [-1, 1]) {
-      const sign = mesh(boat, new THREE.PlaneGeometry(2.55, 1.22), signMat, 0, 2.39, side * 2.94);
+      const sign = mesh(deckwork, new THREE.PlaneGeometry(2.55, 1.22), signMat, 0, 2.39, side * 2.94);
       if (side < 0) sign.rotation.y = Math.PI;
-      box(boat, hull, 0, 1.94, side * 2.91, 2.1, 0.16, 0.08);
+      box(deckwork, hull, 0, 1.94, side * 2.91, 2.1, 0.16, 0.08);
     }
     return boat;
   }
@@ -325,7 +333,7 @@ export function buildXochimilco(ctx) {
     boat(index, x, z, Math.PI / 2, { crossing: true });
     return { x, z, row, i, name: FLEET[index][0] };
   }));
-  const tripBoat = boat(4, -3.75, rows[0][ROW_SIZE - 1].z, 0, { dining: true });
+  const tripBoat = boat(4, -3.27, rows[0][ROW_SIZE - 1].z, 0, { dining: true });
 
   const plaster = [0xe8ca99, 0xe78b69, 0xe9d9b7, 0xaac4a7, 0xd5a1a6, 0xd8b35c].map((c) => material(c));
   const roofTile = material(0xa34e36);
@@ -623,18 +631,18 @@ export function buildXochimilco(ctx) {
   const lastBoat = rows[0].at(-1);
   const boarding = label(group, 'CARMEN', 'Canal trip', 1.1, 0.41, lastBoat.x + 2.96, FLOAT_Y + 1.25, lastBoat.z, -Math.PI / 2);
   boarding.userData.interact = {
-    label: (hit) => deck === lastBoat && hit.distance < 2.2 ? (passageBooked ? 'Board Carmen for your canal trip' : 'Sit aboard Carmen') : null,
+    label: (hit) => !aboard && deck === lastBoat && hit.distance < 2.2 ? (passageBooked ? 'Board Carmen for your canal trip' : 'Step aboard Carmen') : null,
     act() {
+      if (aboard) return;
+      boardCarmen();
       if (passageBooked) startTrip();
-      else {
-        ctx.complete('xoBoat');
-        ctx.sit({ eye: seatOnBoat.clone().add(berth), yaw: 0, pitch: 0.04, calm: true });
-      }
+      else ctx.complete('xoBoat');
     },
   };
 
   const berth = tripBoat.position.clone();
-  const seatOnBoat = new THREE.Vector3(0, 1.85, 3.46);
+  const vertical = new THREE.Vector3(0, 1, 0);
+  const riderOffset = new THREE.Vector3();
   const wake = new THREE.Group();
   wake.visible = false;
   group.add(wake);
@@ -655,21 +663,36 @@ export function buildXochimilco(ctx) {
   wakeSurface.rotation.x = -Math.PI / 2;
   wakeSurface.raycast = () => {};
 
-  const marketBerthX = MARKET_EDGE - 1.37;
+  const marketBerthX = MARKET_EDGE - 1.23 * CARMEN_BEAM - 0.14;
   const tripX = (z) => THREE.MathUtils.lerp(
     canalCenter(z) + berth.x * Math.exp((z - berth.z) / 15),
     marketBerthX,
     THREE.MathUtils.smoothstep(MARKET_Z + 22 - z, 0, 22),
   );
   const heading = (x0, z0, x1, z1) => Math.atan2(x0 - x1, z0 - z1);
+  function boardCarmen() {
+    const player = ctx.player();
+    aboard = { eye: player.eye, x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch };
+    player.eye = CARMEN_EYE;
+    ctx.place({ x: berth.x, z: berth.z + 3.42, yaw: 0, pitch: 0.02 });
+  }
+  function restoreEye() {
+    if (!aboard) return;
+    ctx.player().eye = aboard.eye;
+    aboard = null;
+  }
+  function stepOff() {
+    if (!aboard || trip) return;
+    const landing = aboard;
+    restoreEye();
+    ctx.place(landing);
+  }
   function startTrip() {
-    const eye = seatOnBoat.clone().add(berth);
-    trip = { eye, elapsed: 0, returning: false };
+    trip = { elapsed: 0, returning: false };
     passageBooked = false;
     guideMoves = [];
     worker.visible = false;
     wake.visible = true;
-    ctx.sit({ eye, yaw: 0, pitch: 0.04, calm: true, boatTrip: true });
     ctx.toast('¡Vámonos! Carmen is leaving the dock.');
   }
   function resetBoat() {
@@ -681,6 +704,27 @@ export function buildXochimilco(ctx) {
   }
 
   const limit = (pos, radius) => {
+    if (aboard) {
+      const local = riderOffset.set(pos.x - tripBoat.position.x, 0, pos.z - tripBoat.position.z)
+        .applyAxisAngle(vertical, -tripBoat.rotation.y);
+      local.z = THREE.MathUtils.clamp(local.z, -3.68, 3.68);
+      const taper = Math.max(0, Math.abs(local.z) + radius - 3.25) * (0.53 / 0.97);
+      const edge = (1.23 - taper) * CARMEN_BEAM - radius - 0.10;
+      local.x = THREE.MathUtils.clamp(local.x, -edge, edge);
+      // The tables and chairs leave a walkway on each side and at both ends.
+      const furnitureX = 0.99 + radius;
+      const furnitureZ = 2.73 + radius;
+      const dx = furnitureX - Math.abs(local.x);
+      const dz = furnitureZ - Math.abs(local.z);
+      if (dx > 0 && dz > 0) {
+        if (dz < dx || edge < furnitureX) local.z = (local.z < 0 ? -1 : 1) * furnitureZ;
+        else local.x = (local.x < 0 ? -1 : 1) * furnitureX;
+      }
+      local.applyAxisAngle(vertical, tripBoat.rotation.y);
+      pos.x = tripBoat.position.x + local.x;
+      pos.z = tripBoat.position.z + local.z;
+      return;
+    }
     if (atMarket) {
       const marketEnd = MARKET_EDGE + 24 - radius;
       pos.x = THREE.MathUtils.clamp(pos.x, MARKET_EDGE + radius, marketEnd);
@@ -737,37 +781,6 @@ export function buildXochimilco(ctx) {
     }
     const p = ctx.player().pos;
     if (p.z < -2.5 && Math.abs(p.x) < PIER_HALF) ctx.complete('xoDock');
-    if (trip && playing && !trip.returning) {
-      trip.elapsed = Math.min(TRIP_SECONDS, trip.elapsed + dt);
-      const u = trip.elapsed / TRIP_SECONDS;
-      // Ease away from the berth and slow again as we come alongside the market.
-      const ramp = 0.08;
-      const tail = (1 - u) ** 2 / (2 * ramp);
-      const distance = u < ramp ? u * u / (2 * ramp) : u > 1 - ramp ? 1 - ramp - tail : u - ramp / 2;
-      const z = THREE.MathUtils.lerp(berth.z, MARKET_Z, distance / (1 - ramp));
-      const x = tripX(z);
-      const yaw = heading(x, z, tripX(z - 0.6), z - 0.6) * Math.min(1, u / ramp);
-      const turn = yaw - tripBoat.rotation.y;
-      tripBoat.position.set(x, berth.y + Math.sin(time * 1.8) * 0.022, z);
-      tripBoat.rotation.set(0, yaw, Math.sin(time * 1.32) * 0.012);
-      ctx.player().look(-turn, 0);
-      tripBoat.updateMatrixWorld(true);
-      trip.eye.copy(seatOnBoat).applyMatrix4(tripBoat.matrixWorld);
-      wake.position.set(x, WATER_Y + 0.012, z);
-      wake.rotation.y = yaw;
-      if (u === 1) {
-        trip.returning = true;
-        ctx.dockTransfer('Mercado del Canal · Food market', () => {
-          trip = null;
-          deck = null;
-          atMarket = true;
-          wake.visible = false;
-          ctx.place(MARKET_SPAWN);
-          ctx.complete('xoBoat');
-          ctx.toast('¡Llegamos! Browse the food stalls at the market dock.');
-        });
-      }
-    }
     const viewZ = trip ? tripBoat.position.z : p.z;
     birds.update(time, viewZ);
     for (const { stretch, z } of riverside) stretch.visible = Math.abs(z - viewZ) < 103;
@@ -780,8 +793,46 @@ export function buildXochimilco(ctx) {
       hull.rotation.z = Math.sin(time * 0.9 + i) * 0.012;
     }
   }
+  function updateTrip(dt) {
+    if (trip && !trip.returning) {
+      trip.elapsed = Math.min(TRIP_SECONDS, trip.elapsed + dt);
+      const u = trip.elapsed / TRIP_SECONDS;
+      // Ease away from the berth and slow again as we come alongside the market.
+      const ramp = 0.08;
+      const tail = (1 - u) ** 2 / (2 * ramp);
+      const distance = u < ramp ? u * u / (2 * ramp) : u > 1 - ramp ? 1 - ramp - tail : u - ramp / 2;
+      const z = THREE.MathUtils.lerp(berth.z, MARKET_Z, distance / (1 - ramp));
+      const x = tripX(z);
+      const yaw = heading(x, z, tripX(z - 0.6), z - 0.6) * Math.min(1, u / ramp);
+      const turn = yaw - tripBoat.rotation.y;
+      const y = berth.y + Math.sin(time * 1.8) * 0.022;
+      const player = ctx.player();
+      // Carry the player with the moving deck before applying their next footstep.
+      riderOffset.copy(player.pos).sub(tripBoat.position).applyAxisAngle(vertical, turn);
+      tripBoat.position.set(x, y, z);
+      tripBoat.rotation.set(0, yaw, Math.sin(time * 1.32) * 0.012);
+      player.pos.copy(tripBoat.position).add(riderOffset);
+      player.look(-turn, 0);
+      wake.position.set(x, WATER_Y + 0.012, z);
+      wake.rotation.y = yaw;
+      if (u === 1) {
+        trip.returning = true;
+        ctx.dockTransfer('Mercado del Canal · Food market', () => {
+          trip = null;
+          deck = null;
+          atMarket = true;
+          wake.visible = false;
+          restoreEye();
+          ctx.place(MARKET_SPAWN);
+          ctx.complete('xoBoat');
+          ctx.toast('¡Llegamos! Browse the food stalls at the market dock.');
+        });
+      }
+    }
+  }
   function leaveDock() {
     const wasOnBoat = deck !== null;
+    restoreEye();
     if (trip) {
       trip = null;
       resetBoat();
@@ -792,7 +843,9 @@ export function buildXochimilco(ctx) {
     return wasOnBoat;
   }
   return {
-    group, colliders, floorAt: () => deck ? FLOAT_Y : WALK_Y,
-    limit, update, bookTrip, leaveDock, coinSpots: marketCoins,
+    group, colliders, floorAt: () => aboard ? tripBoat.position.y + 0.17 : deck ? FLOAT_Y : WALK_Y,
+    limit, update, updateTrip, bookTrip, leaveDock, stepOff, coinSpots: marketCoins,
+    get aboard() { return aboard !== null; },
+    get cruising() { return trip !== null; },
   };
 }
