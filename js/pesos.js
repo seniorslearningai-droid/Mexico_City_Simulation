@@ -102,8 +102,8 @@ export function buildPesos(places, ctx) {
     bill = { m, p, x, z, y, taken: false };
   }
   for (const p of places) {
-    const spots = SPOTS[p.id];
-    if (!spots) continue;
+    const spots = [...(SPOTS[p.id] || []), ...(p.coinSpots || [])];
+    if (!spots.length) continue;
     const open = spots.filter(([x, z]) => !blocked(p, x, z) && !(bill && bill.p === p && Math.hypot(x - bill.x, z - bill.z) < 3));
     // Shuffle and keep a share of the spots (at least two per place).
     for (let i = open.length - 1; i > 0; i--) {

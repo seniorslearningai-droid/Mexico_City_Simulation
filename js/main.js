@@ -713,8 +713,8 @@ const bandera = {
 
 const xochimilcoWorld = buildXochimilco({
   toast, complete, sit: (seat) => player.sit(seat), hop: (landing) => player.warp(landing),
-  player: () => player, askForTrip: openBoatFare,
-  returnToDock: (arrive) => fadeThrough('Xochimilco', 'Back at the embarcadero', arrive),
+  place: (landing) => player.place(landing), player: () => player, askForTrip: openBoatFare, buy: buyWithPesos,
+  dockTransfer: (title, arrive) => fadeThrough('Xochimilco', title, arrive),
 });
 scene.add(xochimilcoWorld.group);
 const xochimilcoSky = new THREE.Color(0xc2deee);
@@ -733,6 +733,7 @@ const xochimilco = {
   done: new Set(),
   root: xochimilcoWorld.group,
   colliders: xochimilcoWorld.colliders,
+  coinSpots: xochimilcoWorld.coinSpots,
   floorAt: xochimilcoWorld.floorAt,
   limit: xochimilcoWorld.limit,
   spawn: XOCHIMILCO_SPAWN,

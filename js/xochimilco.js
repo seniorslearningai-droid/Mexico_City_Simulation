@@ -29,10 +29,11 @@ const ROW_SIZE = 5;
 const ROW_START = -2.55;
 const ROW_SPACING = 2.95;
 const ROW_X = [-9.7, 9.7];
-const HOP_X = [2.25, -2.25, 2.25, -2.25, 2.25];
-const CANAL_END = -226;
-const TRIP_END = -193;
-const TRIP_SECONDS = 58;
+const GUIDE_OFFSET = 2.25;
+const CANAL_END = -254;
+const TRIP_DISTANCE = 200;
+const TRIP_SECONDS = 95;
+const MARKET_Z = ROW_START - (ROW_SIZE - 1) * ROW_SPACING - TRIP_DISTANCE;
 const FLOATING_NAMES = ['ISABEL', 'TERESA', 'VIOLETA', 'LUCÍA', 'JACINTA', 'INES', 'VALENTINA', 'ALMA', 'OLIVIA', 'PERLA', 'NATALIA', 'VERÓNICA', 'LOLA', 'CLARA'];
 
 function canalCenter(z) {
@@ -41,6 +42,9 @@ function canalCenter(z) {
 }
 
 const canalHalfWidth = (z) => 11.6 + 8.4 * (1 - THREE.MathUtils.smoothstep(-z, 16, 36));
+const MARKET_EDGE = canalCenter(MARKET_Z) + canalHalfWidth(MARKET_Z) - 4.7;
+const MARKET_BOARDWALK = MARKET_EDGE + 5.6;
+const MARKET_SPAWN = { x: MARKET_EDGE + 1.35, z: MARKET_Z, yaw: -Math.PI / 2 };
 export const BOAT_OPENING_FARE = 50;
 const BOAT_MIN_FARE = 25;
 
@@ -123,6 +127,7 @@ export function buildXochimilco(ctx) {
   const passengerBoats = [];
   let trip = null;
   let deck = null;
+  let atMarket = false;
   let passageBooked = false;
   let guideMoves = [];
   let guideProgress = -1;
@@ -240,7 +245,7 @@ export function buildXochimilco(ctx) {
   for (let x = -18; x <= 18; x += 3) pole(group, post, x, 0.27, DOCK_EDGE + 0.08, 0.095, 1.18);
   for (const x of [-0.99, 0.99]) for (const z of [-2.2, -3.88]) pole(group, post, x, 0.29, z, 0.095, 1.14);
 
-  function boat(index, x, z, yaw, { crossing = false, name = FLEET[index][0] } = {}) {
+  function boat(index, x, z, yaw, { crossing = false, dining = false, name = FLEET[index][0] } = {}) {
     const [, paint, gold, trim] = FLEET[index];
     const boat = new THREE.Group();
     boat.name = `Trajinera · ${name}`;
@@ -274,6 +279,27 @@ export function buildXochimilco(ctx) {
         box(boat, hull, 0, 0.54, dz, 1.55, 0.1, 0.33);
         box(boat, yellow, 0, 0.34, dz, 1.32, 0.28, 0.15);
       }
+    } else if (dining) {
+      for (let i = 0; i < 5; i++) {
+        const table = new THREE.Group();
+        table.name = 'Carmen table';
+        table.position.z = (i - 2) * 1.1;
+        boat.add(table);
+        box(table, board, 0, 0.89, 0, 0.71, 0.09, 1.05);
+        box(table, yellow, 0, 0.944, 0, 0.26, 0.018, 0.96);
+        for (const z of [-0.36, 0.36]) box(table, post, 0, 0.53, z, 0.12, 0.66, 0.12);
+      }
+      for (const side of [-1, 1]) for (let i = 0; i < 10; i++) {
+        const chair = new THREE.Group();
+        chair.name = side < 0 ? 'Carmen left chair' : 'Carmen right chair';
+        chair.position.set(side * 0.77, 0, (i - 4.5) * 0.55);
+        boat.add(chair);
+        box(chair, yellow, 0, 0.54, 0, 0.37, 0.08, 0.37);
+        box(chair, detail, side * 0.167, 0.82, 0, 0.055, 0.42, 0.37);
+        for (const x of [-0.14, 0.14]) for (const z of [-0.14, 0.14]) {
+          box(chair, post, x, 0.34, z, 0.046, 0.34, 0.046);
+        }
+      }
     } else {
       for (const dz of [-2.32, 0, 2.32]) {
         box(boat, hull, 0, 0.65, dz, 1.92, 0.09, 0.36);
@@ -298,7 +324,7 @@ export function buildXochimilco(ctx) {
     boat(index, x, z, Math.PI / 2, { crossing: true });
     return { x, z, row, i, name: FLEET[index][0] };
   }));
-  const tripBoat = boat(4, -3.75, rows[0][ROW_SIZE - 1].z, 0);
+  const tripBoat = boat(4, -3.75, rows[0][ROW_SIZE - 1].z, 0, { dining: true });
 
   const plaster = [0xe8ca99, 0xe78b69, 0xe9d9b7, 0xaac4a7, 0xd5a1a6, 0xd8b35c].map((c) => material(c));
   const roofTile = material(0xa34e36);
@@ -401,10 +427,33 @@ export function buildXochimilco(ctx) {
     { x: -5.5, title: 'FLORES', sub: 'Canalside flower stall', color: 0xce4280, message: 'The flower stall has bunches of marigolds, dahlias, and pink blossoms.' },
     { x: 8, title: 'ARTESANÍAS', sub: 'Handmade souvenirs', color: 0x237e70, message: 'This stall displays painted pottery and little handmade keepsakes.' },
   ];
-  for (const { x, title, sub, color, message } of shops) {
+  const tortilla = material(0xe2b76a);
+  const filling = material(0x9b582b);
+  const husk = material(0x8b9e56);
+  const corn = material(0xffd457);
+  const foodPalette = [0xeea921, 0x4da39b, 0xdc4661, 0xe9ca83].map((color) => material(color));
+  function displayFood(shop, title, x, z, i) {
+    if (title === 'TACOS') {
+      mesh(shop, personGeo, tortilla, x, 1.07, z).scale.set(0.18, 0.095, 0.09);
+      mesh(shop, personGeo, filling, x, 1.135, z).scale.set(0.15, 0.044, 0.055);
+      box(shop, husk, x, 1.17, z, 0.23, 0.028, 0.047);
+    } else if (title === 'TAMALES' || title === 'ELOTES') {
+      const wrap = title === 'TAMALES';
+      const roll = pole(shop, wrap ? husk : corn, x, 1.09, z, 0.074, 0.32);
+      roll.rotation.x = Math.PI / 2;
+      const band = pole(shop, wrap ? framePaint : husk, x, 1.09, z + (wrap ? 0 : 0.12), 0.077, wrap ? 0.024 : 0.082);
+      band.rotation.x = Math.PI / 2;
+    } else {
+      pole(shop, foodPalette[i % 4], x, 1.16, z, 0.102, 0.27);
+      pole(shop, framePaint, x, 1.303, z, 0.108, 0.02);
+      pole(shop, filling, x + 0.035, 1.36, z, 0.013, 0.14);
+    }
+  }
+  function addShop({ x, z = 5.9, title, sub, color, message, price, itemName }, parent = group) {
     const shop = new THREE.Group();
-    shop.position.set(x, WALK_Y, 5.9);
-    group.add(shop);
+    shop.name = title;
+    shop.position.set(x, WALK_Y, z);
+    parent.add(shop);
     const accent = material(color);
     const linen = material(0xffe9bc);
     box(shop, accent, 0, 1.15, 1.08, 3.62, 2.3, 0.12);
@@ -417,27 +466,79 @@ export function buildXochimilco(ctx) {
     }
     label(shop, title, sub, 3.2, 0.72, 0, 2.62, -1.45, Math.PI);
     for (let i = 0; i < 7; i++) {
-      const item = material([0xeea921, 0x4da39b, 0xdc4661, 0xe9ca83][i % 4]);
+      const displayX = -1.38 + i * 0.45;
+      const displayZ = -0.9 + (i % 2) * 0.17;
+      if (price) {
+        displayFood(shop, title, displayX, displayZ, i);
+        continue;
+      }
+      const item = foodPalette[i % 4];
       const w = 0.11 + rand() * 0.05;
-      pole(shop, item, -1.38 + i * 0.45, 1.12, -0.9 + (i % 2) * 0.17, w, 0.24);
+      pole(shop, item, displayX, 1.12, displayZ, w, 0.24);
       if (title === 'FLORES') {
-        const bloom = mesh(shop, foliage, item, -1.38 + i * 0.45, 1.43, -0.9 + (i % 2) * 0.17);
+        const bloom = mesh(shop, foliage, item, displayX, 1.43, displayZ);
         bloom.scale.set(0.18, 0.22, 0.18);
       }
     }
     shop.userData.interact = {
-      label: (hit) => hit.distance < 3.8 ? `Browse ${sub.toLowerCase()}` : null,
-      act() { ctx.complete('xoShops'); ctx.toast(message); },
+      label: (hit) => {
+        if (hit.distance >= 3.8) return null;
+        return price ? `Buy ${itemName} · $${price} pesos` : `Browse ${sub.toLowerCase()}`;
+      },
+      act() {
+        if (price && !ctx.buy(price)) {
+          ctx.toast(`You need $${price} pesos for ${itemName}.`);
+          return;
+        }
+        ctx.complete('xoShops');
+        ctx.toast(message);
+      },
     };
-    colliders.push({ x0: x - 1.88, x1: x + 1.88, z0: 4.8, z1: 7.07 });
+    colliders.push({ x0: x - 1.88, x1: x + 1.88, z0: z - 1.1, z1: z + 1.17 });
   }
+  for (const shop of shops) addShop(shop);
   label(group, 'XOCHIMILCO', 'Embarcadero · Boat dock', 3.05, 0.86, 5.3, 1.78, 1.3, 0);
   for (const x of [3.9, 6.7]) pole(group, post, x, 1.02, 1.3, 0.055, 1.96);
   colliders.push({ x0: 3.83, x1: 6.77, z0: 1.19, z1: 1.4 });
 
+  const market = new THREE.Group();
+  market.name = 'Downstream food dock';
+  group.add(market);
+  riverside.push({ stretch: market, z: MARKET_Z });
+  box(market, board, MARKET_EDGE + 2.8, WALK_Y - 0.13, MARKET_Z, 5.6, 0.26, 2.8);
+  box(market, board, MARKET_EDGE + 14.8, WALK_Y - 0.16, MARKET_Z, 18.4, 0.32, 16);
+  for (const z of [MARKET_Z - 1.26, MARKET_Z + 1.26]) {
+    for (const dx of [0.18, 2.56, 5.36]) pole(market, post, MARKET_EDGE + dx, WALK_Y + 0.16, z, 0.085, 1.16);
+  }
+  const food = [
+    { title: 'TACOS', itemName: 'tacos', price: 10, color: 0xc04c35, message: 'Fresh tacos with salsa. ¡Buen provecho!' },
+    { title: 'TAMALES', itemName: 'a tamal', price: 10, color: 0xbc873b, message: 'You unwrap a warm tamal.' },
+    { title: 'ELOTES', itemName: 'an elote', price: 5, color: 0x617c47, message: 'Corn with lime, chile, and a dusting of cheese.' },
+    { title: 'AGUAS FRESCAS', itemName: 'an agua fresca', price: 5, color: 0x25898b, message: 'You sip a cold agua fresca by the canal.' },
+  ];
+  for (const [i, stall] of food.entries()) {
+    addShop({ ...stall, x: MARKET_EDGE + 8 + 4.65 * i, z: MARKET_Z + 4.65, sub: `$${stall.price} pesos` }, market);
+  }
+  label(market, 'MERCADO DEL CANAL', 'Food market', 3.5, 0.78, MARKET_EDGE + 8.1, WALK_Y + 2.02, MARKET_Z - 4.3, 0);
+  const returnSign = label(market, 'REGRESO', 'Return to the first dock', 1.8, 0.53,
+    MARKET_EDGE + 1, WALK_Y + 1.45, MARKET_Z - 0.93, Math.PI / 2);
+  pole(market, post, MARKET_EDGE + 1, WALK_Y + 0.62, MARKET_Z - 0.93, 0.05, 1.23);
+  returnSign.userData.interact = {
+    label: (hit) => atMarket && hit.distance < 3 ? 'Return to the first dock' : null,
+    act() {
+      ctx.dockTransfer('Back at the embarcadero', () => {
+        atMarket = false;
+        resetBoat();
+        ctx.place(XOCHIMILCO_SPAWN);
+      });
+    },
+  };
+  const marketCoins = [7.4, 9.1, 11.05, 13.1, 15.4, 17.3, 19.5, 21.5].map((dx) =>
+    [MARKET_EDGE + dx, MARKET_Z + (dx % 2 < 1 ? -1.4 : 0.8)]);
+
   const worker = new THREE.Group();
   worker.name = 'Rafael · Dock worker';
-  const workerHome = new THREE.Vector3(ROW_X[0] + HOP_X[0] + 0.58, WALK_Y, 0.55);
+  const workerHome = new THREE.Vector3(ROW_X[0] + GUIDE_OFFSET + 0.58, WALK_Y, 0.55);
   worker.position.copy(workerHome);
   worker.rotation.y = -0.35;
   group.add(worker);
@@ -466,7 +567,7 @@ export function buildXochimilco(ctx) {
   worker.userData.interact = {
     label: (hit) => hit.distance < 3.6 ? (passageBooked ? 'Ask Rafael where to go' : 'Ask Rafael for a boat trip') : null,
     act() {
-      if (passageBooked) ctx.toast('“Follow me across all five boats. Use the hop signs at the gaps.”');
+      if (passageBooked) ctx.toast('“Follow me across all five boats. Walk to the edge and you’ll hop across.”');
       else ctx.askForTrip();
     },
   };
@@ -503,44 +604,19 @@ export function buildXochimilco(ctx) {
     guideProgress = next.i;
     const following = rows[0][next.i + 1];
     if (following) {
-      const x = next.x + HOP_X[next.i + 1] + 0.42;
+      const x = next.x + GUIDE_OFFSET + 0.42;
       moveGuide(x, FLOAT_Y, next.z - 0.58);
       moveGuide(x, FLOAT_Y, following.z + 0.58, 0.44);
     } else {
       moveGuide(next.x + 2.52, FLOAT_Y, next.z + 0.55);
     }
   }
-  function marker({ x, y, z, facing, title, from, text, action }) {
-    const sign = label(group, title, 'Cross the gap', 0.96, 0.36, x, y + 1.1, z, facing);
-    const handle = pole(group, post, x, y + 0.47, z, 0.034, 0.94);
-    sign.userData.interact = handle.userData.interact = {
-      label: (hit) => deck === from && hit.distance < 2 ? text : null,
-      act() { if (deck === from) action(); },
-    };
-  }
-  function hop(next, x, z, yaw) {
+  function hop(next, x, z) {
     const previous = deck;
     deck = next;
-    ctx.hop({ x, z, yaw, arc: 0.48 });
+    const { yaw, pitch } = ctx.player();
+    ctx.hop({ x, z, yaw, pitch, arc: 0.44 });
     if (next && (!previous || next.i > previous.i)) advanceGuide(next);
-  }
-  for (const row of rows) {
-    let previous = null;
-    for (const next of row) {
-      const from = previous;
-      const x = next.x + HOP_X[next.i];
-      const nearZ = from ? from.z - 0.91 : DOCK_EDGE + 0.16;
-      marker({
-        x, y: from ? FLOAT_Y : WALK_Y, z: nearZ, facing: 0, title: 'HOP',
-        from, text: `Hop onto ${next.name}`, action: () => hop(next, x, next.z + 0.64, 0),
-      });
-      marker({
-        x, y: FLOAT_Y, z: next.z + 0.93, facing: Math.PI, title: 'BACK',
-        from: next, text: from ? `Hop back to ${from.name}` : 'Hop back to the dock',
-        action: () => hop(from, x, from ? from.z - 0.61 : DOCK_EDGE + 0.55, Math.PI),
-      });
-      previous = next;
-    }
   }
   const lastBoat = rows[0].at(-1);
   const boarding = label(group, 'CARMEN', 'Canal trip', 1.1, 0.41, lastBoat.x + 2.96, FLOAT_Y + 1.25, lastBoat.z, -Math.PI / 2);
@@ -556,7 +632,7 @@ export function buildXochimilco(ctx) {
   };
 
   const berth = tripBoat.position.clone();
-  const seatOnBoat = new THREE.Vector3(0, 1.85, 2.32);
+  const seatOnBoat = new THREE.Vector3(0, 1.85, 3.46);
   const wake = new THREE.Group();
   wake.visible = false;
   group.add(wake);
@@ -577,7 +653,12 @@ export function buildXochimilco(ctx) {
   wakeSurface.rotation.x = -Math.PI / 2;
   wakeSurface.raycast = () => {};
 
-  const tripX = (z) => canalCenter(z) + berth.x * Math.exp((z - berth.z) / 15);
+  const marketBerthX = MARKET_EDGE - 1.37;
+  const tripX = (z) => THREE.MathUtils.lerp(
+    canalCenter(z) + berth.x * Math.exp((z - berth.z) / 15),
+    marketBerthX,
+    THREE.MathUtils.smoothstep(MARKET_Z + 22 - z, 0, 22),
+  );
   const heading = (x0, z0, x1, z1) => Math.atan2(x0 - x1, z0 - z1);
   function startTrip() {
     const eye = seatOnBoat.clone().add(berth);
@@ -589,26 +670,48 @@ export function buildXochimilco(ctx) {
     ctx.sit({ eye, yaw: 0, pitch: 0.04, calm: true, boatTrip: true });
     ctx.toast('¡Vámonos! Carmen is leaving the dock.');
   }
-  function endTrip() {
-    if (!trip) return;
-    trip = null;
+  function resetBoat() {
     tripBoat.position.copy(berth);
     tripBoat.rotation.set(0, 0, 0);
     wake.visible = false;
     worker.visible = true;
     resetGuide();
-    const player = ctx.player();
-    if (player.seat?.boatTrip) player.stand();
   }
 
   const limit = (pos, radius) => {
+    if (atMarket) {
+      const marketEnd = MARKET_EDGE + 24 - radius;
+      pos.x = THREE.MathUtils.clamp(pos.x, MARKET_EDGE + radius, marketEnd);
+      const sideLimit = 1.4 - radius;
+      if (pos.x < MARKET_BOARDWALK - radius + 0.06) {
+        pos.z = THREE.MathUtils.clamp(pos.z, MARKET_Z - sideLimit, MARKET_Z + sideLimit);
+      } else if (pos.x < MARKET_BOARDWALK + radius && Math.abs(pos.z - MARKET_Z) > sideLimit) {
+        pos.x = MARKET_BOARDWALK + radius;
+      }
+      pos.z = THREE.MathUtils.clamp(pos.z, MARKET_Z - 8 + radius, MARKET_Z + 8 - radius);
+      return;
+    }
+    const canHop = ctx.player().blend >= 1;
     if (deck) {
       pos.x = THREE.MathUtils.clamp(pos.x, deck.x - 3.24, deck.x + 3.24);
-      pos.z = THREE.MathUtils.clamp(pos.z, deck.z - 1.16 + radius, deck.z + 1.16 - radius);
+      const edge = 1.16 - radius;
+      if (canHop && pos.z < deck.z - edge) {
+        const next = rows[deck.row][deck.i + 1];
+        if (next) return hop(next, pos.x, next.z + 0.55);
+      }
+      if (canHop && pos.z > deck.z + edge) {
+        const previous = rows[deck.row][deck.i - 1];
+        return hop(previous || null, pos.x, previous ? previous.z - 0.55 : DOCK_EDGE + 0.54);
+      }
+      pos.z = THREE.MathUtils.clamp(pos.z, deck.z - edge, deck.z + edge);
       return;
     }
     pos.x = THREE.MathUtils.clamp(pos.x, -LAND_LIMIT + radius, LAND_LIMIT - radius);
     pos.z = Math.min(pos.z, 10.6 - radius);
+    if (canHop && pos.z < DOCK_EDGE + radius) {
+      const first = rows.find((row) => Math.abs(pos.x - row[0].x) <= 3.24)?.[0];
+      if (first) return hop(first, pos.x, first.z + 0.55);
+    }
     // Keep the player on the promenade and the one pier that extends into the canal.
     if (pos.z < DOCK_EDGE + radius && Math.abs(pos.x) <= PIER_HALF - radius + 0.06) {
       pos.x = THREE.MathUtils.clamp(pos.x, -PIER_HALF + radius, PIER_HALF - radius);
@@ -635,12 +738,13 @@ export function buildXochimilco(ctx) {
     if (trip && playing && !trip.returning) {
       trip.elapsed = Math.min(TRIP_SECONDS, trip.elapsed + dt);
       const u = trip.elapsed / TRIP_SECONDS;
-      // Ease away from the berth, then carry on downstream at an even pace.
-      const leadIn = 0.07;
-      const progress = (u < leadIn ? u * u / (2 * leadIn) : u - leadIn / 2) / (1 - leadIn / 2);
-      const z = THREE.MathUtils.lerp(berth.z, TRIP_END, progress);
+      // Ease away from the berth and slow again as we come alongside the market.
+      const ramp = 0.08;
+      const tail = (1 - u) ** 2 / (2 * ramp);
+      const distance = u < ramp ? u * u / (2 * ramp) : u > 1 - ramp ? 1 - ramp - tail : u - ramp / 2;
+      const z = THREE.MathUtils.lerp(berth.z, MARKET_Z, distance / (1 - ramp));
       const x = tripX(z);
-      const yaw = heading(x, z, tripX(z - 0.6), z - 0.6) * Math.min(1, u / leadIn);
+      const yaw = heading(x, z, tripX(z - 0.6), z - 0.6) * Math.min(1, u / ramp);
       const turn = yaw - tripBoat.rotation.y;
       tripBoat.position.set(x, berth.y + Math.sin(time * 1.8) * 0.022, z);
       tripBoat.rotation.set(0, yaw, Math.sin(time * 1.32) * 0.012);
@@ -651,10 +755,14 @@ export function buildXochimilco(ctx) {
       wake.rotation.y = yaw;
       if (u === 1) {
         trip.returning = true;
-        ctx.returnToDock(() => {
-          endTrip();
+        ctx.dockTransfer('Mercado del Canal · Food market', () => {
+          trip = null;
+          deck = null;
+          atMarket = true;
+          wake.visible = false;
+          ctx.place(MARKET_SPAWN);
           ctx.complete('xoBoat');
-          ctx.toast('¡Gracias por viajar! Follow the back signs across the boats to the dock.');
+          ctx.toast('¡Llegamos! Browse the food stalls at the market dock.');
         });
       }
     }
@@ -671,11 +779,17 @@ export function buildXochimilco(ctx) {
   }
   function leaveDock() {
     const wasOnBoat = deck !== null;
-    endTrip();
+    if (trip) {
+      trip = null;
+      resetBoat();
+    }
     deck = null;
     resetGuide();
     if (passageBooked) moveToFirstBoat();
     return wasOnBoat;
   }
-  return { group, colliders, floorAt: () => deck ? FLOAT_Y : WALK_Y, limit, update, bookTrip, leaveDock };
+  return {
+    group, colliders, floorAt: () => deck ? FLOAT_Y : WALK_Y,
+    limit, update, bookTrip, leaveDock, coinSpots: marketCoins,
+  };
 }

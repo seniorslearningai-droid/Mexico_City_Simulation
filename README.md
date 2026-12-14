@@ -11,9 +11,10 @@ Bandera Monumental, or Xochimilco. Choose **Zoo map** to travel to a marked zoo 
 At Xochimilco, ask Rafael at the dock for a ride on Carmen. You can pay
 his opening fare or make an offer in five-peso increments. Look around
 the dock for coins. Once you book, follow him across a row of five boats.
-Walk along each deck and use the hop signs to cross to the next boat.
-Carmen then drifts down the canal past passenger boats and houses on
-both banks. The trip ends back at the dock.
+Walk across each deck and keep moving at the edge to hop the gaps.
+Carmen drifts 200 meters downstream past passenger boats and houses on
+both banks. Step off at the canal market to buy food or take the return
+shuttle to the first dock.
 
 - **Go to stadium** — **Arena México**, the cathedral of lucha libre. No
   luchadores yet: just you, the ring, and (once you open the doors) a few
