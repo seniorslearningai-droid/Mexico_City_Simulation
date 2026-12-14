@@ -124,13 +124,57 @@ const FOREST_TASKS = [
 
 // ---------- renderer / scene ----------
 const canvas = $('#scene');
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch (err) {
-  $('#startBtn').textContent = 'WebGL is not available';
-  throw err;
+// Show what went wrong with the graphics, with a button to try again.
+function graphicsTrouble(title, note) {
+  const btn = $('#startBtn');
+  btn.textContent = title;
+  btn.disabled = false;
+  btn.onclick = () => location.reload();
+  let p = $('#glNote');
+  if (!p) {
+    p = document.createElement('p');
+    p.id = 'glNote';
+    p.style.cssText = 'margin:10px auto 0;max-width:30em;font-size:14px;opacity:.85;line-height:1.4';
+    btn.after(p);
+  }
+  p.textContent = note;
+  const start = $('#start');
+  if (start) start.classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
 }
+// The browser sometimes refuses a WebGL context for a moment (too many 3D
+// tabs open, or its graphics process just restarted), so try a few lighter
+// settings before giving up.
+let renderer;
+for (const options of [
+  { antialias: true, powerPreference: 'high-performance' },
+  { antialias: true },
+  { antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false },
+]) {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, ...options });
+    break;
+  } catch (err) {
+    console.warn('WebGL context failed with', options, err);
+  }
+}
+if (!renderer) {
+  graphicsTrouble('Try again', 'The 3D graphics (WebGL) couldn’t start. Close other tabs with 3D pages or games, then press Try again. If it keeps happening, restart the browser or turn on hardware acceleration in its settings.');
+  throw new Error('WebGL is not available');
+}
+// If the graphics drop out mid-game (the browser reclaims the GPU), ask for
+// them back; three.js rebuilds everything when they return.
+let glLostTimer = 0;
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  clearTimeout(glLostTimer);
+  glLostTimer = setTimeout(() => graphicsTrouble('Reload', 'The 3D graphics stopped (WebGL was lost). Press Reload to start them again.'), 4000);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(glLostTimer);
+  const p = $('#glNote');
+  if (p) p.remove();
+});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, touch ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
