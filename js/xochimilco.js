@@ -30,6 +30,17 @@ const ROW_START = -2.55;
 const ROW_SPACING = 2.95;
 const ROW_X = [-9.7, 9.7];
 const HOP_X = [2.25, -2.25, 2.25, -2.25, 2.25];
+const CANAL_END = -226;
+const TRIP_END = -193;
+const TRIP_SECONDS = 58;
+const FLOATING_NAMES = ['ISABEL', 'TERESA', 'VIOLETA', 'LUCÍA', 'JACINTA', 'INES', 'VALENTINA', 'ALMA', 'OLIVIA', 'PERLA', 'NATALIA', 'VERÓNICA', 'LOLA', 'CLARA'];
+
+function canalCenter(z) {
+  const d = Math.max(0, -z - 19);
+  return (1 - Math.exp(-d / 20)) * (5.2 * Math.sin(d * 0.039) + 2.7 * Math.sin(d * 0.069));
+}
+
+const canalHalfWidth = (z) => 11.6 + 8.4 * (1 - THREE.MathUtils.smoothstep(-z, 16, 36));
 export const BOAT_OPENING_FARE = 50;
 const BOAT_MIN_FARE = 25;
 
@@ -108,6 +119,8 @@ export function buildXochimilco(ctx) {
   group.name = 'Xochimilco boat dock';
   group.visible = false;
   const colliders = [];
+  const riverside = [];
+  const passengerBoats = [];
   let trip = null;
   let deck = null;
   let passageBooked = false;
@@ -118,7 +131,8 @@ export function buildXochimilco(ctx) {
   const board = material(0xaf784b, { map: T.woodFloor() });
   const post = material(0x64432c);
   const stone = material(0xdac1a0, { map: T.paving() });
-  const soil = material(0x809651);
+  const soil = material(0x809651, { side: THREE.DoubleSide });
+  const bankSide = material(0x8a6948, { side: THREE.DoubleSide });
   const leaves = [material(0x567b43), material(0x708f42), material(0x395f3a)];
   const foliage = new THREE.IcosahedronGeometry(1, 1);
   const boxGeo = new THREE.BoxGeometry();
@@ -157,11 +171,11 @@ export function buildXochimilco(ctx) {
     sign.rotation.y = yaw;
     return sign;
   }
-  function tree(x, z, size) {
-    pole(group, post, x, 1.5 * size, z, 0.15 * size, 3 * size);
+  function tree(x, z, size, parent = group) {
+    pole(parent, post, x, 1.5 * size, z, 0.15 * size, 3 * size);
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI * 0.5;
-      const crown = mesh(group, foliage, leaves[i % leaves.length], x + Math.cos(a) * size, (3.0 + rand()) * size, z + Math.sin(a) * size);
+      const crown = mesh(parent, foliage, leaves[i % leaves.length], x + Math.cos(a) * size, (3.0 + rand()) * size, z + Math.sin(a) * size);
       crown.scale.set(1.36 * size, 1.6 * size, 1.45 * size);
     }
   }
@@ -173,9 +187,32 @@ export function buildXochimilco(ctx) {
   box(group, soil, 0, -0.34, 8, 116, 0.64, 16);
   box(group, stone, 0, WALK_Y - 0.4, (14 + PROMENADE_EDGE) / 2, 40, 0.8, 14 - PROMENADE_EDGE);
   box(group, soil, 0, -0.16, 21, 108, 0.72, 20);
-  box(group, soil, 0, -0.15, -42, 112, 0.75, 14);
-  for (let i = 0; i < 27; i++) tree(-44 + i * 3.5, -37 - rand() * 8, 0.9 + rand() * 0.8);
   for (let i = 0; i < 12; i++) tree(-27 + i * 5, 11 + rand() * 4, 0.8 + rand() * 0.65);
+
+  function bankStrip(side, nearOffset, farOffset, nearY, farY, mat) {
+    const positions = [];
+    const indices = [];
+    for (let z = 0; z >= CANAL_END; z -= 2) {
+      const i = positions.length / 3;
+      const edge = canalCenter(z) + side * canalHalfWidth(z);
+      positions.push(edge + side * nearOffset, nearY, z, edge + side * farOffset, farY, z);
+      if (i) indices.push(i - 2, i - 1, i, i - 1, i + 1, i);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    mesh(group, geo, mat, 0, 0, 0);
+  }
+  for (const side of [-1, 1]) {
+    bankStrip(side, -0.55, 0.72, WATER_Y - 0.12, 0.22, bankSide);
+    bankStrip(side, 0.72, 45, 0.22, 0.22, soil);
+  }
+  const farBank = new THREE.Group();
+  group.add(farBank);
+  riverside.push({ stretch: farBank, z: CANAL_END });
+  box(farBank, soil, 0, -0.12, CANAL_END - 5, 116, 0.68, 10);
+  for (let i = -6; i <= 6; i++) tree(i * 3.4, CANAL_END - 2 - rand() * 4, 1 + rand() * 0.7, farBank);
 
   const waterMap = paintedTexture(512, 512, (g) => {
     g.fillStyle = '#486b60';
@@ -190,9 +227,9 @@ export function buildXochimilco(ctx) {
     }
   });
   waterMap.wrapS = waterMap.wrapT = THREE.RepeatWrapping;
-  waterMap.repeat.set(13, 6);
-  const water = mesh(group, new THREE.PlaneGeometry(116, 48),
-    material(0x92b4aa, { map: waterMap, roughness: 0.34, metalness: 0.16 }), 0, WATER_Y, -24);
+  waterMap.repeat.set(13, 28);
+  const water = mesh(group, new THREE.PlaneGeometry(116, -CANAL_END),
+    material(0x92b4aa, { map: waterMap, roughness: 0.34, metalness: 0.16 }), 0, WATER_Y, CANAL_END / 2);
   water.rotation.x = -Math.PI / 2;
   const promenadeDepth = PROMENADE_EDGE - DOCK_EDGE;
   box(group, post, 0, WALK_Y - 0.19, DOCK_EDGE + promenadeDepth / 2, 40, 0.14, promenadeDepth);
@@ -203,8 +240,8 @@ export function buildXochimilco(ctx) {
   for (let x = -18; x <= 18; x += 3) pole(group, post, x, 0.27, DOCK_EDGE + 0.08, 0.095, 1.18);
   for (const x of [-0.99, 0.99]) for (const z of [-2.2, -3.88]) pole(group, post, x, 0.29, z, 0.095, 1.14);
 
-  function boat(index, x, z, yaw, crossing = false) {
-    const [name, paint, gold, trim] = FLEET[index];
+  function boat(index, x, z, yaw, { crossing = false, name = FLEET[index][0] } = {}) {
+    const [, paint, gold, trim] = FLEET[index];
     const boat = new THREE.Group();
     boat.name = `Trajinera · ${name}`;
     boat.position.set(x, -0.09, z);
@@ -258,10 +295,106 @@ export function buildXochimilco(ctx) {
   const rows = ROW_X.map((x, row) => Array.from({ length: ROW_SIZE }, (_, i) => {
     const z = ROW_START - i * ROW_SPACING;
     const index = boatOrder[row * ROW_SIZE + i];
-    boat(index, x, z, Math.PI / 2, true);
+    boat(index, x, z, Math.PI / 2, { crossing: true });
     return { x, z, row, i, name: FLEET[index][0] };
   }));
   const tripBoat = boat(4, -3.75, rows[0][ROW_SIZE - 1].z, 0);
+
+  const plaster = [0xe8ca99, 0xe78b69, 0xe9d9b7, 0xaac4a7, 0xd5a1a6, 0xd8b35c].map((c) => material(c));
+  const roofTile = material(0xa34e36);
+  const glass = material(0x3f7280, { roughness: 0.46 });
+  const framePaint = material(0xeee1c3);
+  function house(parent, x, z, side, index) {
+    const building = new THREE.Group();
+    building.name = 'Canalside house';
+    building.position.set(x, 0.22, z);
+    building.rotation.y = -side * Math.PI / 2;
+    parent.add(building);
+    const width = 4.2 + rand() * 2;
+    const depth = 3.5 + rand() * 1.8;
+    const height = 2.6 + rand() * 0.88;
+    const front = depth / 2;
+    box(building, plaster[index % plaster.length], 0, height / 2, 0, width, height, depth);
+    box(building, framePaint, 0, 0.085, front + 0.38, 1.15, 0.17, 0.75);
+    box(building, post, 0, 0.96, front + 0.012, 0.86, 1.92, 0.05);
+    for (const side of [-1, 1]) {
+      const wx = side * width * 0.29;
+      box(building, framePaint, wx, 1.57, front + 0.018, 0.92, 0.98, 0.07);
+      box(building, glass, wx, 1.57, front + 0.062, 0.73, 0.79, 0.03);
+      box(building, framePaint, wx, 1.57, front + 0.088, 0.055, 0.79, 0.035);
+    }
+    if (index % 3 === 0) {
+      for (const side of [-1, 1]) {
+        const roof = box(building, roofTile, 0, height + 0.34, side * depth * 0.25, width + 0.44, 0.14, depth * 0.56);
+        roof.rotation.x = side * 0.28;
+      }
+    } else {
+      box(building, framePaint, 0, height + 0.045, 0, width + 0.25, 0.14, depth + 0.25);
+      box(building, roofTile, 0, height + 0.21, front, width + 0.13, 0.21, 0.16);
+    }
+  }
+  function fence(parent, x, z, index) {
+    const mat = index % 3 === 0 ? framePaint : post;
+    for (const height of [0.66, 1.03]) box(parent, mat, x, height, z, 0.1, 0.09, 7.3);
+    for (let i = -3; i <= 3; i++) box(parent, mat, x, 0.73, z + i * 1.2, 0.13, 1.02, 0.14);
+  }
+  for (let i = 0; i < 11; i++) {
+    const z = -29 - i * 17;
+    const stretch = new THREE.Group();
+    stretch.name = 'Riverside neighborhood';
+    group.add(stretch);
+    riverside.push({ stretch, z });
+    for (const side of [-1, 1]) {
+      const bank = canalCenter(z) + side * canalHalfWidth(z);
+      house(stretch, bank + side * (4.5 + rand() * 1.75), z + (side > 0 ? 3.8 : 0), side, i + side + 2);
+      fence(stretch, bank + side * 1.65, z, i + side);
+      const nextZ = z - 7.5;
+      tree(canalCenter(nextZ) + side * (canalHalfWidth(nextZ) + 2.25), nextZ, 1.15 + rand() * 0.68, stretch);
+      tree(bank + side * (10 + rand() * 4), z + 5.2, 1.1 + rand() * 0.65, stretch);
+      if (i % 2 === 0) {
+        const sideBank = bank + side * 0.65;
+        box(stretch, board, sideBank - side * 0.7, 0.13, z + 5.5, 2.1, 0.16, 1.8);
+        for (const dz of [-0.8, 0.8]) pole(stretch, post, sideBank - side * 1.53, 0.21, z + 5.5 + dz, 0.08, 0.89);
+      }
+    }
+  }
+
+  const personGeo = new THREE.SphereGeometry(1, 10, 8);
+  const passengerShirts = [0xb94e38, 0xe9bf5e, 0x2a799e, 0xe5dfcb, 0x74438b].map((c) => material(c));
+  const passengerSkin = [0xb87e57, 0xe1a47d, 0x83563f].map((c) => material(c));
+  const denim = material(0x364761);
+  const passengerHair = material(0x3a2824);
+  function passenger(parent, x, z, facing, index) {
+    const figure = new THREE.Group();
+    figure.name = 'Boat passenger';
+    figure.position.set(x, 0.66, z);
+    figure.rotation.y = facing;
+    parent.add(figure);
+    const outfit = passengerShirts[index % passengerShirts.length];
+    const skinTone = passengerSkin[index % passengerSkin.length];
+    const shirt = pole(figure, outfit, 0, 0.22, 0, 0.15, 0.42);
+    shirt.scale.z *= 0.75;
+    mesh(figure, personGeo, skinTone, 0, 0.52, 0.015).scale.set(0.12, 0.14, 0.12);
+    mesh(figure, personGeo, passengerHair, 0, 0.58, -0.025).scale.set(0.124, 0.095, 0.116);
+    for (const side of [-1, 1]) {
+      box(figure, denim, side * 0.067, 0.015, 0.1, 0.11, 0.12, 0.27);
+      box(figure, denim, side * 0.067, -0.13, 0.22, 0.095, 0.29, 0.1);
+      pole(figure, outfit, side * 0.16, 0.2, 0.052, 0.043, 0.25).rotation.x = -0.36;
+    }
+    if (index % 4 === 0) pole(figure, roofTile, 0, 0.645, 0, 0.19, 0.032);
+  }
+  for (const [i, name] of FLOATING_NAMES.entries()) {
+    const side = i % 2 ? 1 : -1;
+    const z = -29 - Math.floor(i / 2) * 24 - (side > 0 ? 6.5 : 0);
+    const facing = side > 0 ? Math.PI : 0;
+    const lane = side * (7.4 + rand() * 0.7);
+    const hull = boat(i % FLEET.length, canalCenter(z) + lane, z, facing, { name });
+    passenger(hull, -0.42, 0, 0, i);
+    passenger(hull, 0.42, 0, 0, i + 1);
+    passenger(hull, 0.37, -2.32, 0, i + 2);
+    if (i % 2 === 0) passenger(hull, -0.45, 2.32, Math.PI, i + 3);
+    passengerBoats.push({ hull, z, facing, lane });
+  }
 
   const shops = [
     { x: -11, title: 'ANTOJITOS', sub: 'Snacks and drinks', color: 0xc44b2d, message: 'Warm elotes and colorful aguas frescas are on the counter.' },
@@ -424,13 +557,35 @@ export function buildXochimilco(ctx) {
 
   const berth = tripBoat.position.clone();
   const seatOnBoat = new THREE.Vector3(0, 1.85, 2.32);
-  const tripDuration = 28;
+  const wake = new THREE.Group();
+  wake.visible = false;
+  group.add(wake);
+  const wakeMap = paintedTexture(256, 256, (g) => {
+    for (let i = 0; i < 13; i++) {
+      const y = 12 + i * 17;
+      const span = 34 + i * 6;
+      g.strokeStyle = `rgba(221,244,223,${0.31 * (1 - i / 13)})`;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(128 - span, y + 11);
+      g.quadraticCurveTo(128, y - 12, 128 + span, y + 11);
+      g.stroke();
+    }
+  });
+  const wakeSurface = mesh(wake, new THREE.PlaneGeometry(5, 6.8),
+    new THREE.MeshBasicMaterial({ map: wakeMap, transparent: true, depthWrite: false }), 0, 0, 6.55);
+  wakeSurface.rotation.x = -Math.PI / 2;
+  wakeSurface.raycast = () => {};
+
+  const tripX = (z) => canalCenter(z) + berth.x * Math.exp((z - berth.z) / 15);
+  const heading = (x0, z0, x1, z1) => Math.atan2(x0 - x1, z0 - z1);
   function startTrip() {
     const eye = seatOnBoat.clone().add(berth);
-    trip = { eye, elapsed: 0 };
+    trip = { eye, elapsed: 0, returning: false };
     passageBooked = false;
     guideMoves = [];
     worker.visible = false;
+    wake.visible = true;
     ctx.sit({ eye, yaw: 0, pitch: 0.04, calm: true, boatTrip: true });
     ctx.toast('¡Vámonos! Carmen is leaving the dock.');
   }
@@ -439,6 +594,7 @@ export function buildXochimilco(ctx) {
     trip = null;
     tripBoat.position.copy(berth);
     tripBoat.rotation.set(0, 0, 0);
+    wake.visible = false;
     worker.visible = true;
     resetGuide();
     const player = ctx.player();
@@ -476,19 +632,41 @@ export function buildXochimilco(ctx) {
     }
     const p = ctx.player().pos;
     if (p.z < -2.5 && Math.abs(p.x) < PIER_HALF) ctx.complete('xoDock');
-    if (trip && playing) {
-      trip.elapsed = Math.min(tripDuration, trip.elapsed + dt);
-      const u = trip.elapsed / tripDuration;
-      const distance = 0.5 - 0.5 * Math.cos(u * 2 * Math.PI);
-      tripBoat.position.set(berth.x + 0.48 * distance, berth.y + Math.sin(u * 35) * 0.024 * distance, berth.z - 11.6 * distance);
-      tripBoat.rotation.z = Math.sin(u * 26) * 0.014 * distance;
+    if (trip && playing && !trip.returning) {
+      trip.elapsed = Math.min(TRIP_SECONDS, trip.elapsed + dt);
+      const u = trip.elapsed / TRIP_SECONDS;
+      // Ease away from the berth, then carry on downstream at an even pace.
+      const leadIn = 0.07;
+      const progress = (u < leadIn ? u * u / (2 * leadIn) : u - leadIn / 2) / (1 - leadIn / 2);
+      const z = THREE.MathUtils.lerp(berth.z, TRIP_END, progress);
+      const x = tripX(z);
+      const yaw = heading(x, z, tripX(z - 0.6), z - 0.6) * Math.min(1, u / leadIn);
+      const turn = yaw - tripBoat.rotation.y;
+      tripBoat.position.set(x, berth.y + Math.sin(time * 1.8) * 0.022, z);
+      tripBoat.rotation.set(0, yaw, Math.sin(time * 1.32) * 0.012);
+      ctx.player().look(-turn, 0);
       tripBoat.updateMatrixWorld(true);
       trip.eye.copy(seatOnBoat).applyMatrix4(tripBoat.matrixWorld);
+      wake.position.set(x, WATER_Y + 0.012, z);
+      wake.rotation.y = yaw;
       if (u === 1) {
-        endTrip();
-        ctx.complete('xoBoat');
-        ctx.toast('¡Gracias por viajar! Follow the back signs across the boats to the dock.');
+        trip.returning = true;
+        ctx.returnToDock(() => {
+          endTrip();
+          ctx.complete('xoBoat');
+          ctx.toast('¡Gracias por viajar! Follow the back signs across the boats to the dock.');
+        });
       }
+    }
+    const viewZ = trip ? tripBoat.position.z : p.z;
+    for (const { stretch, z } of riverside) stretch.visible = Math.abs(z - viewZ) < 103;
+    for (const [i, { hull, z, facing, lane }] of passengerBoats.entries()) {
+      hull.visible = Math.abs(z - viewZ) < 100;
+      if (!hull.visible) continue;
+      const drift = z + Math.sin(time * 0.14 + i) * 2.2;
+      hull.position.set(canalCenter(drift) + lane, -0.09 + Math.sin(time * 1.18 + i) * 0.023, drift);
+      hull.rotation.y = facing + heading(canalCenter(drift), drift, canalCenter(drift - 0.6), drift - 0.6);
+      hull.rotation.z = Math.sin(time * 0.9 + i) * 0.012;
     }
   }
   function leaveDock() {

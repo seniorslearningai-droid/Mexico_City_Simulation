@@ -12,6 +12,8 @@ At Xochimilco, ask Rafael at the dock for a ride on Carmen. You can pay
 his opening fare or make an offer in five-peso increments. Look around
 the dock for coins. Once you book, follow him across a row of five boats.
 Walk along each deck and use the hop signs to cross to the next boat.
+Carmen then drifts down the canal past passenger boats and houses on
+both banks. The trip ends back at the dock.
 
 - **Go to stadium** — **Arena México**, the cathedral of lucha libre. No
   luchadores yet: just you, the ring, and (once you open the doors) a few

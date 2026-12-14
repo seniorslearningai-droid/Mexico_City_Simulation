@@ -714,6 +714,7 @@ const bandera = {
 const xochimilcoWorld = buildXochimilco({
   toast, complete, sit: (seat) => player.sit(seat), hop: (landing) => player.warp(landing),
   player: () => player, askForTrip: openBoatFare,
+  returnToDock: (arrive) => fadeThrough('Xochimilco', 'Back at the embarcadero', arrive),
 });
 scene.add(xochimilcoWorld.group);
 const xochimilcoSky = new THREE.Color(0xc2deee);
