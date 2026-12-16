@@ -740,7 +740,7 @@ const bandera = {
 const xochimilcoWorld = buildXochimilco({
   toast, complete, hop: (landing) => player.warp(landing),
   place: (landing) => player.place(landing), player: () => player, askForTrip: openBoatFare, buy: buyWithPesos,
-  giveToiletPaper,
+  giveToiletPaper, giveHat, playCanalMusic: (tune) => sound.canalMusic(tune),
   dockTransfer: (title, arrive) => fadeThrough('Xochimilco', title, arrive),
 });
 scene.add(xochimilcoWorld.group);
@@ -952,9 +952,14 @@ paintMask();
 
 // ---------- the backpack: souvenirs from every place ----------
 const COIN_DESIGNS = 2 + COASTAL_COINS.length + AXOLOTL_COINS.length;
-const bag = { masks: [], coins: new Map(), plush: 0, photos: [], toys: new Map(), toiletPaper: 0, key: true, hinted: false, open: false };
+const bag = { masks: [], coins: new Map(), plush: 0, photos: [], toys: new Map(), hats: new Map(), toiletPaper: 0, key: true, hinted: false, open: false };
 function giveToiletPaper() {
   bag.toiletPaper++;
+  if (bag.open) renderBag();
+}
+function giveHat(name) {
+  bag.hats.set(name, (bag.hats.get(name) || 0) + 1);
+  $('#bagCount').textContent = bagCount();
   if (bag.open) renderBag();
 }
 // The key card to Suite 602, drawn once for the backpack.
@@ -988,7 +993,8 @@ function plushIcon() {
   }
   return bagIcons.plush;
 }
-const bagCount = () => bag.masks.length + [...bag.coins.values()].reduce((n, c) => n + c.n, 0) + bag.plush + bag.photos.length + [...bag.toys.values()].reduce((n, c) => n + c.n, 0);
+const hatCount = () => [...bag.hats.values()].reduce((total, count) => total + count, 0);
+const bagCount = () => bag.masks.length + [...bag.coins.values()].reduce((n, c) => n + c.n, 0) + bag.plush + bag.photos.length + [...bag.toys.values()].reduce((n, c) => n + c.n, 0) + hatCount();
 function addSouvenir(kind, data = {}) {
   if (kind === 'mask') {
     if (!bag.masks.includes(data.design)) bag.masks.push(data.design);
@@ -1045,6 +1051,8 @@ function renderBag() {
     sec('Peluches · Plushies', bag.plush, plush) +
     sec('Fotos · Photos', bag.photos.length, photos) +
     sec('Juguetes · Toys', `${bag.toys.size}/${TOYS.length}`, toys) +
+    (bag.hats.size ? sec('Sombreros · Hats', hatCount(), `<div class="bag-grid">${[...bag.hats].map(([name, count]) =>
+      `<div class="bag-item"><span aria-hidden="true">👒</span><span>${esc(name)}</span>${num(count)}</div>`).join('')}</div>`) : '') +
     (bag.toiletPaper ? sec('Toilet paper', bag.toiletPaper, `<p class="bag-empty">${bag.toiletPaper} ${bag.toiletPaper === 1 ? 'piece' : 'pieces'} from the Xochimilco restroom.</p>`) : '') +
     sec('Pesos · $5 coins', `$${wallet.coins * 5}`, wallet.found || wallet.coins ? `<p class="bag-empty">${wallet.coins} coin${wallet.coins === 1 ? '' : 's'} to spend at the zoo and other shops.</p>` : '<p class="bag-empty">Look for $5 coins glinting on the ground around the zoo, the shops and Arena México.</p>') +
     sec('Billete · $20 bill', wallet.bills, wallet.bills ? '<p class="bag-empty">💵 A $20 peso bill. Trade it at the ATM for four $5 coins.</p>' : wallet.billFound ? '<p class="bag-empty">You traded your $20 bill at the ATM.</p>' : '<p class="bag-empty">Someone dropped a $20 bill somewhere in the zoo. It’s hard to spot!</p>');
@@ -1171,7 +1179,10 @@ zooMap.addEventListener('close', () => {
 function useAction() {
   if (!state.playing || hudPlaces.open || zooMap.open || boatFare.open) return;
   if (loc === xochimilco && xochimilcoWorld.aboard) {
-    xochimilcoWorld.stepOff();
+    if (focus) {
+      focus.act();
+      sound.click();
+    } else xochimilcoWorld.stepOff();
     return;
   }
   if (player.seat) {
@@ -1700,7 +1711,8 @@ function updateFocus() {
   } else if (player.seat && player.seat.photo) {
     text = '¡Sonríe! Say “queso”…';
   } else if (loc === xochimilco && xochimilcoWorld.aboard) {
-    text = xochimilcoWorld.cruising ? 'Walk around Carmen during the canal trip' : (touch ? 'Tap to step back to the boat row' : 'Press E to step back to the boat row');
+    focus = xochimilcoWorld.serviceOffer();
+    text = focus?.label || (xochimilcoWorld.cruising ? 'Walk around Carmen during the canal trip' : (touch ? 'Tap to step back to the boat row' : 'Press E to step back to the boat row'));
   } else if (player.seat) {
     text = player.seat.arc ? (touch ? 'Move the joystick to jump' : 'Move or press E to jump!') : touch ? 'Move the joystick to get up' : 'Move or press E to get up';
   } else if (player.blend >= 1) {

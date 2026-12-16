@@ -16,6 +16,8 @@ one piece of toilet paper, which goes in your backpack.
 Walk across each deck and keep moving at the edge to hop the gaps.
 Carmen drifts 200 meters downstream past passenger boats and houses on
 both banks. You can walk along either side of the tables during the ride.
+Boats pull alongside Carmen during the trip. Hire a trio to play aboard
+for 20 pesos, buy a hat for 10 pesos, or try an elote for 5 pesos.
 Step off at the canal market to buy food or take the return
 shuttle to the first dock.
 Look for Eurasian moorhens swimming near the banks and great egrets,

@@ -923,6 +923,48 @@ export class Sound {
     });
   }
 
+  canalMusic(tune) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const band = ctx.createGain();
+    band.gain.value = 0.52;
+    band.connect(this.master);
+    const start = ctx.currentTime + 0.06;
+    const melodies = [
+      [67, 71, 74, 76, 74, 71, 69, 67, 66, 69, 72, 74, 72, 69, 66, 67],
+      [64, 67, 71, 76, 74, 71, 67, 64, 62, 66, 69, 74, 72, 69, 66, 64],
+      [65, 69, 72, 77, 76, 72, 69, 65, 67, 70, 74, 79, 77, 74, 70, 65],
+    ];
+    const roots = [[43, 48, 50, 43], [40, 45, 47, 40], [41, 46, 48, 41]];
+    const melody = melodies[tune];
+    function note(midi, type, when, duration, volume, attack = 0.009) {
+      const oscillator = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      oscillator.type = type;
+      oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+      envelope.gain.setValueAtTime(0.0001, when);
+      envelope.gain.exponentialRampToValueAtTime(volume, when + attack);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+      oscillator.connect(envelope).connect(band);
+      oscillator.start(when);
+      oscillator.stop(when + duration + 0.014);
+    }
+    for (let i = 0; i < 32; i++) {
+      const when = start + i * 0.29;
+      const root = roots[tune][Math.floor(i / 4) % 4];
+      note(melody[i % melody.length], 'triangle', when, i % 4 === 3 ? 0.37 : 0.23, 0.14, 0.035);
+      if (i % 4 === 0) note(root, 'triangle', when, 0.5, 0.22);
+      if (i % 2) {
+        [12, tune === 1 ? 15 : 16, 19].forEach((degree, j) =>
+          note(root + degree, 'triangle', when + j * 0.023, 0.28, 0.087));
+      }
+    }
+    return () => {
+      band.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+      setTimeout(() => band.disconnect(), 180);
+    };
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05);

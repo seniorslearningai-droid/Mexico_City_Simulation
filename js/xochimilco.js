@@ -38,6 +38,14 @@ const CARMEN_BEAM = 1.56;
 const CARMEN_EYE = 1.36;
 const MARKET_Z = ROW_START - (ROW_SIZE - 1) * ROW_SPACING - TRIP_DISTANCE;
 const FLOATING_NAMES = ['ISABEL', 'TERESA', 'VIOLETA', 'LUCÍA', 'JACINTA', 'INES', 'VALENTINA', 'ALMA', 'OLIVIA', 'PERLA', 'NATALIA', 'VERÓNICA', 'LOLA', 'CLARA'];
+const CANAL_SERVICES = [
+  { name: 'LOS ALEGRES', kind: 'music', z: -40, side: 1, price: 20, tune: 0 },
+  { name: 'SOMBREROS', kind: 'hat', z: -66, side: -1, price: 10, item: 'Palm hat' },
+  { name: 'LOS VIAJEROS', kind: 'music', z: -93, side: -1, price: 20, tune: 1 },
+  { name: 'ELOTES', kind: 'corn', z: -121, side: 1, price: 5, item: 'an elote' },
+  { name: 'SOMBREROS DEL CANAL', kind: 'hat', z: -148, side: 1, price: 10, item: 'Woven sun hat' },
+  { name: 'LAS FLORES', kind: 'music', z: -177, side: -1, price: 20, tune: 2 },
+];
 
 function canalCenter(z) {
   const d = Math.max(0, -z - 19);
@@ -129,6 +137,8 @@ export function buildXochimilco(ctx) {
   const riverside = [];
   const passengerBoats = [];
   let trip = null;
+  let activeService = null;
+  let performance = null;
   let aboard = null;
   let deck = null;
   let atMarket = false;
@@ -417,6 +427,7 @@ export function buildXochimilco(ctx) {
       pole(figure, outfit, side * 0.16, 0.2, 0.052, 0.043, 0.25).rotation.x = -0.36;
     }
     if (index % 4 === 0) pole(figure, roofTile, 0, 0.645, 0, 0.19, 0.032);
+    return figure;
   }
   for (const [i, name] of FLOATING_NAMES.entries()) {
     const side = i % 2 ? 1 : -1;
@@ -430,6 +441,52 @@ export function buildXochimilco(ctx) {
     if (i % 2 === 0) passenger(hull, -0.45, 2.32, Math.PI, i + 3);
     passengerBoats.push({ hull, z, facing, lane });
   }
+  const goldBrass = material(0xe8bc57, { metalness: 0.38 });
+  const honeyStraw = material(0xf0cf86);
+  const redRibbon = material(0xb74846);
+  const maize = material(0xffd248);
+  const huskGreen = material(0x759552);
+  function musician(hull, x, z, index) {
+    const figure = passenger(hull, x, z, 0, index + 1);
+    figure.name = 'Canal musician';
+    pole(figure, post, 0, -0.27, 0, 0.096, 0.41);
+    pole(figure, board, 0, -0.035, 0, 0.19, 0.06);
+    const instrument = new THREE.Group();
+    instrument.position.set(0, 0.26, 0.14);
+    figure.add(instrument);
+    if (index === 2) {
+      pole(instrument, goldBrass, 0.06, 0.076, 0.19, 0.024, 0.31).rotation.x = Math.PI / 2;
+      pole(instrument, goldBrass, 0.06, 0.076, 0.35, 0.076, 0.07).rotation.x = Math.PI / 2;
+    } else {
+      mesh(instrument, personGeo, honeyStraw, -0.073, 0, 0).scale.set(0.133, 0.154, 0.065);
+      mesh(instrument, personGeo, post, -0.052, 0.034, 0.061).scale.set(0.045, 0.045, 0.004);
+      box(instrument, post, 0.095, 0.10, 0.026, 0.057, 0.29, 0.042).rotation.z = -0.84;
+    }
+    return { figure, instrument, home: figure.position.clone() };
+  }
+  const services = CANAL_SERVICES.map((spec, index) => {
+    const { name, kind, side, z } = spec;
+    const hull = boat(index + 2, canalCenter(z) + side * 5.4, z, 0, { name, crossing: true });
+    let musicians = [];
+    if (kind === 'music') {
+      musicians = [[-0.58, -1.5], [0, 0], [0.58, 1.5]].map(([x, z], i) => musician(hull, x, z, i));
+    } else {
+      passenger(hull, 0, -1.38, 0, index + 2);
+      box(hull, board, 0, 0.84, 0.65, 1.65, 0.09, 1.5);
+      box(hull, post, 0, 0.51, 0.65, 1.30, 0.62, 0.12);
+      for (const z of [0.26, 1.01]) for (const x of [-0.52, 0, 0.52]) {
+        if (kind === 'hat') {
+          pole(hull, honeyStraw, x, 0.91, z, 0.22, 0.038);
+          pole(hull, honeyStraw, x, 0.985, z, 0.12, 0.14);
+          pole(hull, redRibbon, x, 0.935, z, 0.126, 0.031);
+        } else {
+          pole(hull, maize, x, 0.955, z, 0.066, 0.33).rotation.x = Math.PI / 2;
+          pole(hull, huskGreen, x, 0.955, z + 0.12, 0.072, 0.13).rotation.x = Math.PI / 2;
+        }
+      }
+    }
+    return { ...spec, hull, musicians, sold: false };
+  });
   const birds = buildCanalBirds(group, (side, z) => canalCenter(z) + side * canalHalfWidth(z), WATER_Y);
 
   const shops = [
@@ -779,14 +836,92 @@ export function buildXochimilco(ctx) {
     guideMoves = [];
     worker.visible = false;
     wake.visible = true;
+    for (const service of services) service.sold = false;
     ctx.toast('¡Vámonos! Carmen is leaving the dock.');
   }
   function resetBoat() {
+    finishPerformance();
+    activeService = null;
     tripBoat.position.copy(berth);
     tripBoat.rotation.set(0, 0, 0);
     wake.visible = false;
     worker.visible = true;
     resetGuide();
+  }
+
+  function finishPerformance() {
+    if (!performance) return;
+    const { service, stop } = performance;
+    stop?.();
+    for (const { figure, instrument, home } of service.musicians) {
+      service.hull.add(figure);
+      figure.position.copy(home);
+      instrument.rotation.z = 0;
+    }
+    performance = null;
+  }
+  function buyFromService() {
+    const service = activeService;
+    if (!trip || trip.returning || !service || service.sold || (service.kind === 'music' && performance)) return;
+    if (!ctx.buy(service.price)) {
+      ctx.toast(`You need $${service.price} pesos.`);
+      return;
+    }
+    service.sold = true;
+    activeService = null;
+    if (service.kind === 'music') {
+      performance = { service, started: trip.elapsed, stop: ctx.playCanalMusic(service.tune) };
+      for (const { figure } of service.musicians) tripBoat.add(figure);
+      ctx.toast(`${service.name} step aboard Carmen to play.`);
+    } else if (service.kind === 'hat') {
+      ctx.giveHat(service.item);
+      ctx.toast(`You bought a ${service.item.toLowerCase()}. It’s in your backpack.`);
+    } else ctx.toast('You get a warm elote with lime and chile.');
+  }
+  function serviceOffer() {
+    if (!activeService) return null;
+    const { kind, item, price } = activeService;
+    if (kind === 'music' && performance) return null;
+    return {
+      label: kind === 'music' ? `Hire musicians aboard Carmen · $${price} pesos` : `Buy ${item} · $${price} pesos`,
+      act: buyFromService,
+    };
+  }
+
+  function updateServices(viewZ) {
+    activeService = null;
+    for (const service of services) {
+      const { hull, z, side, sold } = service;
+      const available = trip && !trip.returning;
+      const distance = Math.abs(z - viewZ);
+      hull.visible = distance < 100;
+      if (!hull.visible) continue;
+      const alongside = available ? 1 - THREE.MathUtils.smoothstep(distance, 8, 17) : 0;
+      const homeX = canalCenter(z) + side * 5.4;
+      hull.position.set(
+        THREE.MathUtils.lerp(homeX, tripBoat.position.x + side * 3.65, alongside),
+        -0.088 + Math.sin(time * 1.4 + z) * 0.025,
+        THREE.MathUtils.lerp(z, tripBoat.position.z, alongside),
+      );
+      hull.rotation.y = tripBoat.rotation.y * alongside;
+      if (available && distance < 8 && !sold) activeService = service;
+    }
+    if (!performance) return;
+    const elapsed = trip.elapsed - performance.started;
+    if (elapsed >= 10) {
+      finishPerformance();
+      return;
+    }
+    const u = Math.min(1, elapsed / 0.62);
+    performance.service.musicians.forEach(({ figure, instrument }, index) => {
+      const x = (index - 1) * 0.56;
+      figure.position.set(
+        THREE.MathUtils.lerp(performance.service.side * 3.3, x, u),
+        0.66 + Math.sin(u * Math.PI) * 0.38,
+        -3.2 + (index % 2) * 0.20,
+      );
+      instrument.rotation.z = Math.sin(elapsed * 12 + index) * 0.13;
+    });
   }
 
   const limit = (pos, radius) => {
@@ -869,6 +1004,7 @@ export function buildXochimilco(ctx) {
     updateRestroom(p, dt);
     if (p.z < -2.5 && Math.abs(p.x) < PIER_HALF) ctx.complete('xoDock');
     const viewZ = trip ? tripBoat.position.z : p.z;
+    updateServices(viewZ);
     birds.update(time, viewZ);
     for (const { stretch, z } of riverside) stretch.visible = Math.abs(z - viewZ) < 103;
     for (const [i, { hull, z, facing, lane }] of passengerBoats.entries()) {
@@ -905,6 +1041,7 @@ export function buildXochimilco(ctx) {
       if (u === 1) {
         trip.returning = true;
         ctx.dockTransfer('Mercado del Canal · Food market', () => {
+          finishPerformance();
           trip = null;
           deck = null;
           atMarket = true;
@@ -931,7 +1068,7 @@ export function buildXochimilco(ctx) {
   }
   return {
     group, colliders, floorAt: () => aboard ? tripBoat.position.y + 0.17 : deck ? FLOAT_Y : WALK_Y,
-    limit, update, updateTrip, bookTrip, leaveDock, stepOff, coinSpots: marketCoins,
+    limit, update, updateTrip, bookTrip, leaveDock, stepOff, serviceOffer, coinSpots: marketCoins,
     get aboard() { return aboard !== null; },
     get cruising() { return trip !== null; },
   };
