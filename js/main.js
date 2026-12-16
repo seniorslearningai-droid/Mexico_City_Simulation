@@ -15,6 +15,7 @@ import { buildTropical, TROPICAL_SPAWN } from './tropical.js';
 import { buildAtm, ATM_SPAWN } from './atm.js';
 import { buildBandera, BANDERA_SPAWN, TOYS } from './bandera.js';
 import { bargainBoatFare, BOAT_OPENING_FARE, buildXochimilco, XOCHIMILCO_SPAWN } from './xochimilco.js';
+import { buildPark, PARK_SPAWN } from './park.js';
 import { Player } from './player.js';
 import { Sound } from './audio.js';
 import { MASKS, maskFace, drawPanda } from './textures.js';
@@ -780,7 +781,43 @@ const xochimilco = {
   },
 };
 
-const PLACES = [hotel, arena, aviary, pandas, coastal, axolotls, castle, forest, tropical, atmPlace, bandera, xochimilco];
+const parkWorld = buildPark({ toast, complete, buy: buyWithPesos, sit: (seat) => player.sit(seat), player: () => player });
+scene.add(parkWorld.group);
+const parkSky = new THREE.Color(0xc1ddeb);
+const parkFog = new THREE.Fog(0xc1ddeb, 35, 95);
+const park = {
+  id: 'park',
+  title: 'The Park',
+  sub: 'Churrería · Neighborhood park',
+  chip: 'The Park',
+  tasksTitle: 'Afternoon at the park',
+  tasks: [
+    ['parkWatch', 'Watch the cooks make churros'],
+    ['parkChurros', 'Buy a cone of churros'],
+    ['parkSit', 'Sit outside the churro shop'],
+    ['parkCross', 'Cross the street to the park'],
+  ],
+  done: new Set(),
+  root: parkWorld.group,
+  colliders: parkWorld.colliders,
+  limit: parkWorld.limit,
+  floorAt: () => 0,
+  spawn: PARK_SPAWN,
+  saved: null,
+  enter() {
+    parkWorld.group.visible = true;
+    scene.background = parkSky;
+    scene.fog = parkFog;
+    scene.environmentIntensity = 0.45;
+  },
+  exit() {
+    parkWorld.group.visible = false;
+    scene.background = null;
+    scene.fog = null;
+  },
+};
+
+const PLACES = [hotel, arena, aviary, pandas, coastal, axolotls, castle, forest, tropical, atmPlace, bandera, xochimilco, park];
 
 // ---------- $5 peso coins: pick them up, spend two per pressed coin ----------
 const wallet = { coins: 0, found: 0, bills: 0, billFound: false };
@@ -1546,6 +1583,11 @@ const DONE_TEXT = {
     title: '¡Hasta pronto, Xochimilco!',
     lede: 'You explored the pier, visited the market, and sat aboard a painted trajinera.',
   },
+  park: {
+    eyebrow: 'Afternoon at the park',
+    title: '¡Hasta pronto!',
+    lede: 'You watched the churros being made, tried some outside, and walked across to the park.',
+  },
   atm: {
     eyebrow: 'Cambio listo',
     title: '¡Gracias por su visita!',
@@ -1850,6 +1892,9 @@ function frame(dt, draw = true) {
   } else if (loc === xochimilco) {
     xochimilcoWorld.update(dt, state.playing && !state.modal && !zooMap.open);
     sound.aviary({ water: 0.13, calm: 0.6 });
+  } else if (loc === park) {
+    parkWorld.update(dt);
+    sound.aviary({ water: 0.2, calm: 0.65 });
   } else if (loc === tropical) {
     tropicalWorld.update(dt);
     sound.aviary(tropicalWorld.state);

@@ -6,7 +6,11 @@ Mexico City. Explore the suite, open things up, step out onto the balcony,
 and watch the city light up at night.
 
 Open **Places** at the top left to visit the room, stadium, castle,
-Bandera Monumental, or Xochimilco. Choose **Zoo map** to travel to a marked zoo destination.
+Bandera Monumental, Xochimilco, or The Park. Choose **Zoo map** to travel to a marked zoo destination.
+
+At The Park, watch churros being made through the churrería window, buy
+a cone for 10 pesos, and sit outside. Follow the crosswalk to the small
+park across the street.
 
 At Xochimilco, ask Rafael at the dock for a ride on Carmen. You can pay
 his opening fare or make an offer in five-peso increments. Look around

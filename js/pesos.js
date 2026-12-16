@@ -6,6 +6,7 @@ import { billTexture } from './atm.js';
 // Hand-placed spots per place. Extra spots sit near the shops and all over
 // Arena México. Spots that turn out to be inside furniture are skipped.
 const SPOTS = {
+  park: [[-4.1, 4.5], [2.1, 5.75], [0, -2.2], [-1, -6.5], [3.2, -9.8], [-5, -10], [-7.8, -19.35], [0.7, -19.5], [10.8, -10.2]],
   xochimilco: [[0, 4], [-1.3, 3.2], [-3.25, 2.6], [-5.5, 2.8], [-8, 2.4], [-11, 2.8], [-14, 1.3], [2.65, 2.45], [7.7, 2.25], [0, -2.6]],
   axolotls: [[3.5, 11.0], [5.4, 11.0], [-2.5, 10.5], [1.6, 5.1]],
   forest: [[-10.8, 9.1], [-11.1, -11.7], [-13.3, -30.2], [0, -39.6], [10.8, -17.2], [10.6, 5.1]],
